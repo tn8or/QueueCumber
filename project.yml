@@ -1,0 +1,59 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# XcodeGen spec. Run `xcodegen` to generate Queuecumber.xcodeproj.
+name: Queuecumber
+
+options:
+  bundleIdPrefix: dk.tommyeriksen
+  deploymentTarget:
+    iOS: "26.0" # current and previous major iOS only
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  Queuecumber:
+    type: application
+    platform: iOS
+    sources:
+      - Queuecumber
+    info:
+      path: Queuecumber/Info.plist
+      properties:
+        CFBundleDisplayName: Queuecumber
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIBackgroundModes:
+          - audio
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dk.tommyeriksen.queuecumber
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+    scheme:
+      testTargets:
+        - QueuecumberTests
+
+  QueuecumberTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - QueuecumberTests
+    dependencies:
+      - target: Queuecumber
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dk.tommyeriksen.queuecumber.tests
