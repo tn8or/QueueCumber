@@ -140,6 +140,8 @@ struct RedirectTests {
         ("http://example.com/feed", true),
         ("feed://example.com/feed", true),
         ("https://example.com/feed", false),
+        ("feed:https://example.com/feed", false),
+        ("feed:http://example.com/feed", true),
     ])
     func detectsUpgrades(input: String, upgraded: Bool) {
         #expect(FeedURL.wasUpgraded(input) == upgraded)

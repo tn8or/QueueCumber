@@ -41,9 +41,13 @@ enum ITunesDuration {
         guard (1...3).contains(parts.count) else { return nil }
         var total: TimeInterval = 0
         for part in parts {
-            guard let value = Double(part), value >= 0 else { return nil }
+            // Plain digits with an optional decimal part only: rejects
+            // "inf", "nan", exponents and hex, which Double(_:) accepts.
+            guard part.wholeMatch(of: #/[0-9]+(\.[0-9]+)?/#) != nil,
+                  let value = Double(part), value.isFinite
+            else { return nil }
             total = total * 60 + value
         }
-        return total > 0 ? total : nil
+        return total > 0 && total.isFinite ? total : nil
     }
 }
