@@ -1,0 +1,88 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import GRDB
+
+/// Database schema, as laid out in docs/ARCHITECTURE.md ("Data model").
+/// Never edit a registered migration; add a new one instead.
+enum Schema {
+    static var migrator: DatabaseMigrator {
+        var migrator = DatabaseMigrator()
+
+        migrator.registerMigration("v1") { db in
+            try db.create(table: "podcast") { t in
+                t.primaryKey("key", .text)
+                t.column("feedURL", .text).notNull().unique()
+                t.column("title", .text).notNull()
+                t.column("author", .text)
+                t.column("artworkURL", .text)
+                t.column("podcastGUID", .text)
+                t.column("etag", .text)
+                t.column("lastModified", .text)
+                t.column("lastRefreshAt", .datetime)
+                t.column("status", .text).notNull().defaults(to: FeedStatus.ok.rawValue)
+                t.column("upgradedFromHTTP", .boolean).notNull().defaults(to: false)
+                t.column("downloadPolicy", .text).notNull().defaults(to: DownloadPolicy.followQueue.rawValue)
+                t.column("alwaysMaxEpisodes", .integer).notNull().defaults(to: 3)
+                t.column("playbackSpeed", .double).notNull().defaults(to: 1.0)
+                t.column("subscribedAt", .datetime).notNull()
+                t.column("unsubscribedAt", .datetime)
+            }
+
+            try db.create(table: "episode") { t in
+                t.primaryKey("key", .text)
+                t.column("podcastKey", .text).notNull().indexed()
+                    .references("podcast", onDelete: .cascade)
+                t.column("guid", .text).notNull()
+                t.column("title", .text).notNull()
+                t.column("publishedAt", .datetime).indexed()
+                t.column("duration", .double)
+                t.column("enclosureURL", .text).notNull()
+                t.column("enclosureLength", .integer)
+                t.column("mimeType", .text)
+                t.column("isVideo", .boolean).notNull().defaults(to: false)
+                t.column("summary", .text)
+                t.column("firstSeenAt", .datetime).notNull()
+            }
+
+            // Keyed by episode key without a foreign key: synced play state can
+            // arrive before this device has fetched the episode.
+            try db.create(table: "playState") { t in
+                t.primaryKey("episodeKey", .text)
+                t.column("position", .double).notNull().defaults(to: 0)
+                t.column("completedAt", .datetime)
+                t.column("lastPlayedAt", .datetime)
+            }
+
+            try db.create(table: "listeningEvent") { t in
+                t.primaryKey("id", .text)
+                t.column("episodeKey", .text).notNull()
+                t.column("podcastKey", .text).notNull().indexed()
+                t.column("kind", .text).notNull()
+                t.column("at", .datetime).notNull().indexed()
+                t.column("position", .double)
+            }
+
+            try db.create(table: "queueEntry") { t in
+                t.primaryKey("episodeKey", .text)
+                t.column("position", .integer).notNull()
+                t.column("origin", .text).notNull()
+                t.column("pinned", .boolean).notNull().defaults(to: false)
+            }
+
+            try db.create(table: "download") { t in
+                t.primaryKey("episodeKey", .text)
+                t.column("state", .text).notNull()
+                t.column("localFile", .text)
+                t.column("bytes", .integer)
+                t.column("origin", .text).notNull()
+                t.column("finishedAt", .datetime)
+                // When it stopped being wanted; drives the 24 h cleanup.
+                t.column("unwantedSince", .datetime)
+            }
+        }
+
+        return migrator
+    }
+}
