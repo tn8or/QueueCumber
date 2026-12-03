@@ -11,6 +11,7 @@ let package = Package(
     products: [
         .library(name: "Feeds", targets: ["Feeds"]),
         .library(name: "Storage", targets: ["Storage"]),
+        .library(name: "Queue", targets: ["Queue"]),
     ],
     dependencies: [
         // The only third-party dependency (MIT). See docs/ARCHITECTURE.md.
@@ -22,10 +23,15 @@ let package = Package(
             name: "Storage",
             dependencies: ["Feeds", .product(name: "GRDB", package: "GRDB.swift")]
         ),
+        .target(name: "Queue"),
         .testTarget(
             name: "FeedsTests",
             dependencies: ["Feeds"],
             resources: [.copy("Fixtures")]
+        ),
+        .testTarget(
+            name: "QueueTests",
+            dependencies: ["Queue"]
         ),
         .testTarget(
             name: "StorageTests",
