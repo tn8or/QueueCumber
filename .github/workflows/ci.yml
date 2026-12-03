@@ -30,6 +30,9 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      - name: Test QueuecumberKit
+        run: swift test --package-path QueuecumberKit
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
