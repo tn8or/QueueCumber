@@ -12,6 +12,14 @@ public struct ParsedFeed: Equatable, Sendable {
     /// The Podcasting 2.0 `<podcast:guid>`, if the feed has one.
     public var podcastGUID: String?
     public var episodes: [ParsedEpisode]
+
+    public init(title: String, author: String?, artworkURL: URL?, podcastGUID: String?, episodes: [ParsedEpisode]) {
+        self.title = title
+        self.author = author
+        self.artworkURL = artworkURL
+        self.podcastGUID = podcastGUID
+        self.episodes = episodes
+    }
 }
 
 public struct ParsedEpisode: Equatable, Sendable {
@@ -23,12 +31,27 @@ public struct ParsedEpisode: Equatable, Sendable {
     public var duration: TimeInterval?
     public var enclosure: Enclosure
     public var summary: String?
+
+    public init(guid: String, title: String, publishedAt: Date?, duration: TimeInterval?, enclosure: Enclosure, summary: String?) {
+        self.guid = guid
+        self.title = title
+        self.publishedAt = publishedAt
+        self.duration = duration
+        self.enclosure = enclosure
+        self.summary = summary
+    }
 }
 
 public struct Enclosure: Equatable, Sendable {
     public var url: URL
     public var length: Int64?
     public var mimeType: String?
+
+    public init(url: URL, length: Int64?, mimeType: String?) {
+        self.url = url
+        self.length = length
+        self.mimeType = mimeType
+    }
 
     /// True for video enclosures, which the player shows with a video view.
     public var isVideo: Bool {
