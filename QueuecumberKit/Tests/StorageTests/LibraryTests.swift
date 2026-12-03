@@ -77,6 +77,25 @@ struct LibraryTests {
         #expect(try library.podcast(key)?.feedURL == moved)
     }
 
+    @Test func subscribingToAMovedShowsNewAddressReusesTheShow() throws {
+        let library = try Library.inMemory()
+        let key = try library.subscribe(to: "https://old.example.com/feed", now: now)
+        try library.apply(.updated(feed(titles: ["Brine"]), Validators(), movedTo: URL(string: "https://new.example.com/feed")!), to: key, now: now)
+        try library.unsubscribe(key, now: now)
+
+        let again = try library.subscribe(to: "https://new.example.com/feed", now: now)
+        #expect(again == key)
+        #expect(try library.subscriptions().map(\.key) == [key])
+    }
+
+    @Test func moveOntoAnAddressAlreadySubscribedKeepsTheOldAddress() throws {
+        let library = try Library.inMemory()
+        let a = try library.subscribe(to: "https://a.example.com/feed", now: now)
+        try library.subscribe(to: "https://b.example.com/feed", now: now)
+        try library.apply(.updated(feed(titles: []), Validators(), movedTo: URL(string: "https://b.example.com/feed")!), to: a, now: now)
+        #expect(try library.podcast(a)?.feedURL.absoluteString == "https://a.example.com/feed")
+    }
+
     @Test func failuresSetStatusButNetworkErrorsDoNot() throws {
         let library = try Library.inMemory()
         let key = try library.subscribe(to: "http://example.com/feed", now: now)

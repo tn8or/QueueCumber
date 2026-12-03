@@ -32,14 +32,19 @@ public final class Library: Sendable {
     @discardableResult
     public func subscribe(to address: String, now: Date = Date()) throws -> String {
         let feedURL = try FeedURL.normalise(address)
-        let key = Keys.podcastKey(feedURL: feedURL)
-        try db.write { db in
-            if var existing = try Podcast.fetchOne(db, key: key) {
+        let newKey = Keys.podcastKey(feedURL: feedURL)
+        return try db.write { db in
+            // A show that moved keeps its original key but stores its new
+            // address, so look it up by address as well as by key.
+            let existing = try Podcast.fetchOne(db, key: newKey)
+                ?? Podcast.filter(Column("feedURL") == feedURL).fetchOne(db)
+            if var existing {
                 existing.unsubscribedAt = nil
                 try existing.update(db)
+                return existing.key
             } else {
                 try Podcast(
-                    key: key,
+                    key: newKey,
                     feedURL: feedURL,
                     title: feedURL.host() ?? feedURL.absoluteString,
                     status: .ok,
@@ -49,9 +54,9 @@ public final class Library: Sendable {
                     playbackSpeed: 1.0,
                     subscribedAt: now
                 ).insert(db)
+                return newKey
             }
         }
-        return key
     }
 
     /// Marks a show as unsubscribed. Its downloads are cleaned up 24 h later
@@ -100,7 +105,12 @@ public final class Library: Sendable {
             podcast.podcastGUID = feed.podcastGUID
             podcast.etag = validators.etag
             podcast.lastModified = validators.lastModified
-            if let movedTo { podcast.feedURL = movedTo }
+            if let movedTo, let newAddress = try? FeedURL.normalise(movedTo.absoluteString),
+               try Podcast.filter(Column("feedURL") == newAddress && Column("key") != key).fetchCount(db) == 0 {
+                // Skipped if another subscription already uses the new
+                // address, so the move can't break the unique constraint.
+                podcast.feedURL = newAddress
+            }
             try podcast.update(db)
 
             for parsed in feed.episodes {
