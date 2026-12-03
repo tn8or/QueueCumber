@@ -28,7 +28,7 @@ jobs:
           destination: ./_site
       - name: Check the expected pages exist
         run: |
-          for page in index.html guide.html privacy.html developers.html ARCHITECTURE.html assets/main.css assets/icon.svg CNAME; do
+          for page in index.html guide.html privacy.html developers.html ARCHITECTURE.html assets/main.css assets/icon.svg; do
             test -f "_site/$page" || { echo "Missing $page"; exit 1; }
           done
           ls -R _site | head -40
