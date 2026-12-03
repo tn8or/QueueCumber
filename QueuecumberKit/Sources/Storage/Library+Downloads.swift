@@ -5,17 +5,88 @@
 import Foundation
 import GRDB
 
-/// Reading and writing what the download rules need.
-extension Library {
+/// What the download rules read and write, inside one database transaction.
+/// Get one from `Library.downloadTransaction(_:)`.
+public struct DownloadTransaction {
+    let db: Database
+
     /// Every show, including ones the user has unsubscribed from (their
     /// downloads still need cleaning up).
     public func allPodcasts() throws -> [Podcast] {
-        try db.read { db in try Podcast.fetchAll(db) }
+        try Podcast.fetchAll(db)
     }
 
     public func episodes(keys: some Collection<String>) throws -> [Episode] {
         guard !keys.isEmpty else { return [] }
-        return try db.read { db in try Episode.fetchAll(db, keys: Array(keys)) }
+        return try Episode.fetchAll(db, keys: Array(keys))
+    }
+
+    /// Episodes of one show, newest first.
+    public func episodes(of podcastKey: String) throws -> [Episode] {
+        try Episode
+            .filter(Column("podcastKey") == podcastKey)
+            .order(Column("publishedAt").desc)
+            .fetchAll(db)
+    }
+
+    /// When each played episode was finished, by episode key.
+    public func completedEpisodes() throws -> [String: Date] {
+        let rows = try Row.fetchAll(db, sql: "SELECT episodeKey, completedAt FROM playState WHERE completedAt IS NOT NULL")
+        var result: [String: Date] = [:]
+        for row in rows {
+            if let date: Date = row["completedAt"] { result[row["episodeKey"]] = date }
+        }
+        return result
+    }
+
+    public func downloads() throws -> [DownloadRecord] {
+        try DownloadRecord.fetchAll(db)
+    }
+
+    public func saveDownload(_ record: DownloadRecord) throws {
+        try record.save(db)
+    }
+
+    /// Applies the bookkeeping part of a cleanup decision: starts or clears
+    /// the 24 h clock, marks expired downloads and forgets removed ones.
+    /// Deleting the files themselves is up to the caller.
+    public func updateDownloads(
+        markUnwanted: [String: Date],
+        clearUnwanted: some Collection<String>,
+        expire: some Collection<String>,
+        remove: some Collection<String>
+    ) throws {
+        for key in expire {
+            try db.execute(
+                sql: "UPDATE download SET state = ?, localFile = NULL, bytes = NULL, unwantedSince = NULL WHERE episodeKey = ?",
+                arguments: [DownloadState.expired, key]
+            )
+        }
+        for (key, since) in markUnwanted {
+            try db.execute(sql: "UPDATE download SET unwantedSince = ? WHERE episodeKey = ?", arguments: [since, key])
+        }
+        for key in clearUnwanted {
+            try db.execute(sql: "UPDATE download SET unwantedSince = NULL WHERE episodeKey = ?", arguments: [key])
+        }
+        if !remove.isEmpty {
+            _ = try DownloadRecord.deleteAll(db, keys: Array(remove))
+        }
+    }
+}
+
+extension Library {
+    /// Runs `body` in one write transaction, so reading the state, deciding
+    /// and recording the decision can't interleave with another run.
+    public func downloadTransaction<T>(_ body: (DownloadTransaction) throws -> T) throws -> T {
+        try db.write { db in try body(DownloadTransaction(db: db)) }
+    }
+
+    public func allPodcasts() throws -> [Podcast] {
+        try db.read { db in try DownloadTransaction(db: db).allPodcasts() }
+    }
+
+    public func episodes(keys: some Collection<String>) throws -> [Episode] {
+        try db.read { db in try DownloadTransaction(db: db).episodes(keys: keys) }
     }
 
     // MARK: Play state
@@ -35,22 +106,14 @@ extension Library {
         }
     }
 
-    /// When each played episode was finished, by episode key.
     public func completedEpisodes() throws -> [String: Date] {
-        try db.read { db in
-            let rows = try Row.fetchAll(db, sql: "SELECT episodeKey, completedAt FROM playState WHERE completedAt IS NOT NULL")
-            var result: [String: Date] = [:]
-            for row in rows {
-                if let date: Date = row["completedAt"] { result[row["episodeKey"]] = date }
-            }
-            return result
-        }
+        try db.read { db in try DownloadTransaction(db: db).completedEpisodes() }
     }
 
     // MARK: Downloads
 
     public func downloads() throws -> [DownloadRecord] {
-        try db.read { db in try DownloadRecord.fetchAll(db) }
+        try db.read { db in try DownloadTransaction(db: db).downloads() }
     }
 
     public func download(_ episodeKey: String) throws -> DownloadRecord? {
@@ -58,12 +121,9 @@ extension Library {
     }
 
     public func saveDownload(_ record: DownloadRecord) throws {
-        try db.write { db in try record.save(db) }
+        try db.write { db in try DownloadTransaction(db: db).saveDownload(record) }
     }
 
-    /// Applies the bookkeeping part of a cleanup decision in one transaction:
-    /// starts or clears the 24 h clock, marks expired downloads and forgets
-    /// removed ones. Deleting the files themselves is up to the caller.
     public func updateDownloads(
         markUnwanted: [String: Date],
         clearUnwanted: some Collection<String>,
@@ -71,21 +131,9 @@ extension Library {
         remove: some Collection<String>
     ) throws {
         try db.write { db in
-            for key in expire {
-                try db.execute(
-                    sql: "UPDATE download SET state = ?, localFile = NULL, bytes = NULL, unwantedSince = NULL WHERE episodeKey = ?",
-                    arguments: [DownloadState.expired, key]
-                )
-            }
-            for (key, since) in markUnwanted {
-                try db.execute(sql: "UPDATE download SET unwantedSince = ? WHERE episodeKey = ?", arguments: [since, key])
-            }
-            for key in clearUnwanted {
-                try db.execute(sql: "UPDATE download SET unwantedSince = NULL WHERE episodeKey = ?", arguments: [key])
-            }
-            if !remove.isEmpty {
-                _ = try DownloadRecord.deleteAll(db, keys: Array(remove))
-            }
+            try DownloadTransaction(db: db).updateDownloads(
+                markUnwanted: markUnwanted, clearUnwanted: clearUnwanted, expire: expire, remove: remove
+            )
         }
     }
 }

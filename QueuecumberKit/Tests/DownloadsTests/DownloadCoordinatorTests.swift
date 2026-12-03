@@ -46,6 +46,21 @@ struct DownloadCoordinatorTests {
         #expect(second.start.isEmpty)
     }
 
+    @Test func overlappingRunsStartEachEpisodeOnce() async throws {
+        let (library, _, keys) = try library(episodes: 3)
+        let fixed = now
+        let plans = try await withThrowingTaskGroup(of: DownloadPlan.self) { group in
+            for _ in 0..<8 {
+                group.addTask {
+                    try DownloadCoordinator.run(library: library, queue: keys, settings: DownloadSettings(), now: fixed)
+                }
+            }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+        let started = plans.flatMap { $0.start.map(\.episodeKey) }
+        #expect(started.sorted() == keys.sorted())
+    }
+
     @Test func playedDownloadsAreCleanedUpADayLater() throws {
         let (library, _, keys) = try library(episodes: 1)
         try library.saveDownload(DownloadRecord(episodeKey: keys[0], state: .done, localFile: "a.mp3", bytes: 30_000_000, origin: .auto, finishedAt: now))
