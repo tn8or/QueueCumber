@@ -37,7 +37,7 @@ All IDs are deterministic, so two devices create the same IDs for the same show 
 
 | Table | Key fields | Synced |
 |---|---|---|
-| `podcast` | key, feedURL, title, author, artworkURL, podcastGUID, etag, lastModified, lastRefreshAt, **downloadPolicy** (`followQueue` / `always` / `never`), subscribedAt | Subscription, title and downloadPolicy only |
+| `podcast` | key, feedURL, title, author, artworkURL, podcastGUID, etag, lastModified, lastRefreshAt, **downloadPolicy** (`followQueue` / `always` / `never`), **alwaysMaxEpisodes** (default 3), subscribedAt | Subscription, title and downloadPolicy only |
 | `episode` | key, podcastKey, guid, title, publishedAt, duration, enclosureURL, enclosureLength, mimeType, summary | **No.** Rebuilt from the feeds on each device |
 | `playState` | episodeKey, position, completedAt, lastPlayedAt | Yes |
 | `listeningEvent` | id, episodeKey, podcastKey, kind (`started`, `finished`, `skipped`, `abandoned`, `removedFromQueue`, `movedUp`, `movedDown`), at, position | Yes (append-only) |
@@ -90,7 +90,11 @@ The app can show the user why an episode is where it is ("You finish most episod
   - it has been ranked below the top 5.
   
   If it climbs back into the top 5 within those 24 h, it stays.
-- Manual downloads are removed 24 h after they're played. An unheard manual download is kept until played, unless **"Keep manual downloads for X days"** is switched on (off by default; X = 7 when switched on). Then it is removed X days after it was downloaded, heard or not.
+- **Manual downloads and "Always download" shows** follow the same rules:
+  - removed 24 h after they're played;
+  - an unheard one is kept until played, unless **"Keep manual downloads for X days"** is switched on (off by default; X = 7 when switched on). Then it is removed X days after it was downloaded, heard or not.
+- **"Always download" shows also have a per-show maximum** (default 3 episodes). Only the newest N unheard episodes are kept; older ones are removed 24 h after dropping out of the newest N.
+- **Unsubscribing** removes all of the show's downloads 24 h later, so an accidental unsubscribe can be undone.
 
 So every download has a cleanup path.
 
