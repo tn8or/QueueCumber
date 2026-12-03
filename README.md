@@ -1,4 +1,6 @@
-# Queuecumber 🥒
+<p align="center"><img src="design/icon.svg" width="160" alt="Queuecumber icon: a cucumber with its slices lined up as a queue"></p>
+
+# Queuecumber
 
 A privacy-first podcast player for iPhone that learns what you like and builds your queue for you, without telling anyone.
 
