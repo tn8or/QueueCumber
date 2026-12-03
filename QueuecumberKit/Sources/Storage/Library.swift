@@ -8,7 +8,7 @@ import GRDB
 
 /// The on-device library: subscriptions and the episodes read from their feeds.
 public final class Library: Sendable {
-    private let db: any DatabaseWriter
+    let db: any DatabaseWriter
 
     /// Opens (and migrates) the database at `path`.
     public convenience init(path: String) throws {

@@ -99,7 +99,7 @@ The app can show the user why an episode is where it is ("You finish most episod
   If it climbs back into the top 5 within those 24 h, it stays.
 - **Manual downloads and "Always download" shows** follow the same rules:
   - removed 24 h after they're played;
-  - an unheard one is kept until played, unless **"Keep manual downloads for X days"** is switched on (off by default; X = 7 when switched on). Then it is removed X days after it was downloaded, heard or not.
+  - an unheard one is kept until played, unless **"Keep manual downloads for X days"** is switched on (off by default; X = 7 when switched on). Then it is removed X days after it was downloaded, heard or not. Its record stays as *expired*, so it isn't downloaded straight back while it's still in the top 5 or the show's newest N.
 - **"Always download" shows also have a per-show maximum** (default 3 episodes). Only the newest N unheard episodes are kept; older ones are removed 24 h after dropping out of the newest N.
 - **Unsubscribing** removes all of the show's downloads 24 h later, so an accidental unsubscribe can be undone.
 
