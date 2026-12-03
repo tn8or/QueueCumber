@@ -26,7 +26,7 @@ public enum FetchResult: Equatable, Sendable {
 
 public enum FeedFetchError: Error, Equatable, Sendable {
     /// The feed was given as http:// and can't be reached over https.
-    /// Shown to the user as "only available over an insecure connection".
+    /// Shown to the user as "Not available securely".
     case insecureOnly
     case httpStatus(Int)
     case parse(FeedParseError)

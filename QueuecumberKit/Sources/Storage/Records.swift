@@ -8,7 +8,7 @@ import GRDB
 /// Whether the last refresh of a show worked.
 public enum FeedStatus: String, Codable, Sendable, DatabaseValueConvertible {
     case ok
-    /// Only reachable over http://, which Queuecumber refuses.
+    /// Only reachable over http://, which Queuecumber refuses. Shown as "Not available securely".
     case insecureOnly
     /// The server answered with an error, or the address isn't a feed.
     case broken

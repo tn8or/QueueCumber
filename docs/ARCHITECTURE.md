@@ -72,7 +72,7 @@ Device settings (Wi-Fi only, auto-download, X, cap, manual-download expiry, auto
 
 - Conditional GET (`ETag` / `If-Modified-Since`), with a per-show backoff for shows that rarely publish.
 - Triggers: app open, CarPlay connect, `BGAppRefreshTask` (iOS decides the timing), and pull to refresh.
-- **No cleartext.** A plain `http://` feed is upgraded to `https://` and tried there. If that fails, the show is marked **broken** and the user is told why ("This feed is only available over an insecure connection"). There is no App Transport Security exception, for feeds or for episodes.
+- **No cleartext.** A plain `http://` feed is upgraded to `https://` and tried there. If that fails, the show is marked with the status **"Not available securely"**. There is no App Transport Security exception, for feeds or for episodes.
 - Requests carry no cookies and no identifiers, and use a `Queuecumber/<version>` User-Agent.
 
 ## Queue ranking v1

@@ -42,7 +42,7 @@ public enum FeedURL {
 
     /// True when `normalise` had to upgrade the address from a cleartext
     /// scheme. A failure to reach such a feed over https is reported as
-    /// "only available insecurely" rather than as a network error.
+    /// "Not available securely" rather than as a network error.
     public static func wasUpgraded(_ string: String) -> Bool {
         let scheme = URLComponents(string: string.trimmingCharacters(in: .whitespacesAndNewlines))?.scheme?.lowercased()
         return scheme != nil && scheme != "https"
