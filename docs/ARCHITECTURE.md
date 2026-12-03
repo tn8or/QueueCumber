@@ -83,8 +83,14 @@ The app can show the user why an episode is where it is ("You finish most episod
 
 - Background `URLSession` for downloads. Wi-Fi only maps to `allowsCellularAccess` / `allowsExpensiveNetworkAccess`.
 - Auto-download (on by default) keeps the top **5** queue entries downloaded. Per-show `always` / `never` override this.
-- **5 GB** cap. When full, fewer episodes are downloaded; unheard episodes are never deleted to make room.
-- Played episodes are removed 24 h after completion. Manual downloads are never removed before they're played.
+- **5 GB** cap. When full, fewer episodes are downloaded; nothing in the top 5 is deleted to make room.
+- An auto-downloaded episode is removed **24 h after it stops being wanted**:
+  - it has been played to the end;
+  - it was skipped or removed from the queue;
+  - it has been ranked below the top 5.
+  
+  If it climbs back into the top 5 within those 24 h, it stays.
+- Manual downloads are never removed before they're played.
 
 ## Network calls (for the privacy policy)
 
