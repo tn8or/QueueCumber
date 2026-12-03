@@ -1,0 +1,34 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Builds the Jekyll site in docs/ the same way GitHub Pages does, so a
+# broken page is caught in the pull request rather than after merging.
+name: Pages build check
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - ".github/workflows/pages-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build with GitHub Pages' Jekyll
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./docs
+          destination: ./_site
+      - name: Check the expected pages exist
+        run: |
+          for page in index.html guide.html privacy.html developers.html ARCHITECTURE.html assets/main.css assets/icon.svg; do
+            test -f "_site/$page" || { echo "Missing $page"; exit 1; }
+          done
+          ls -R _site | head -40

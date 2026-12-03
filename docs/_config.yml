@@ -1,0 +1,18 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Jekyll site for queuecumber.dk, built by GitHub Pages from main /docs.
+title: Queuecumber
+description: A privacy-first podcast player that builds your queue for you, without telling anyone.
+url: https://queuecumber.dk
+baseurl: ""
+lang: en
+
+theme: minima
+github_username: tn8or
+
+header_pages:
+  - guide.md
+  - privacy.md
+  - developers.md
