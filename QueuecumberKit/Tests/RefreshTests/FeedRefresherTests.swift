@@ -163,6 +163,20 @@ struct FeedRefresherTests {
         #expect(try library.podcast(key)?.status == .ok)
     }
 
+    @Test func offlineRefreshIsRetriedOnTheNextRun() async throws {
+        let library = try Library.inMemory()
+        let key = try library.subscribe(to: "https://a.example.com/feed", now: now)
+        let offline = StubSource(["https://a.example.com/feed": .failure(.network(-1009))])
+        let fixed = now
+        let first = try await FeedRefresher(source: offline).refreshAll(library: library, policy: NetworkPolicy(wifiOnly: false), now: { fixed })
+        #expect(first.failed == [key: .network(-1009)])
+
+        let online = StubSource([:])
+        let soon = now.addingTimeInterval(60)
+        let second = try await FeedRefresher(source: online).refreshAll(library: library, policy: NetworkPolicy(wifiOnly: false), now: { soon })
+        #expect(second.notModified == [key])
+    }
+
     @Test func unknownShowReturnsNil() async throws {
         let library = try Library.inMemory()
         let result = try await FeedRefresher(source: StubSource([:])).refresh("nope", library: library, policy: NetworkPolicy(wifiOnly: false))
