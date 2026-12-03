@@ -44,7 +44,7 @@ All IDs are deterministic, so two devices create the same IDs for the same show 
 | `queueEntry` | episodeKey, position, origin (`auto` / `manual`), pinned | Only in shared-queue mode (see Sync) |
 | `download` | episodeKey, state, localFile, bytes, origin (`auto` / `manual`), finishedAt | **No.** Device-local |
 
-Device settings (Wi-Fi only, auto-download, X, cap, autoplay, search provider, sync on/off, shared queue on/off) live in `UserDefaults` and are not synced.
+Device settings (Wi-Fi only, auto-download, X, cap, manual-download expiry, autoplay, search provider, sync on/off, shared queue on/off) live in `UserDefaults` and are not synced.
 
 ## Sync (when enabled)
 
@@ -90,7 +90,9 @@ The app can show the user why an episode is where it is ("You finish most episod
   - it has been ranked below the top 5.
   
   If it climbs back into the top 5 within those 24 h, it stays.
-- Manual downloads are never removed before they're played.
+- Manual downloads are removed 24 h after they're played. An unheard manual download is kept until played, unless **"Keep manual downloads for X days"** is switched on (off by default; X = 7 when switched on). Then it is removed X days after it was downloaded, heard or not.
+
+So every download has a cleanup path.
 
 ## Network calls (for the privacy policy)
 
