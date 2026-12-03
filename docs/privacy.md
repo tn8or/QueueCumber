@@ -34,4 +34,4 @@ All connections are encrypted (https). Queuecumber contains no third-party SDKs.
 
 ## Contact
 
-Questions about this policy: *(contact address to be added)*.
+Questions about this policy: [t@tommyeriksen.dk](mailto:t@tommyeriksen.dk).
