@@ -10,13 +10,26 @@ let package = Package(
     platforms: [.iOS("26.0"), .macOS("26.0")],
     products: [
         .library(name: "Feeds", targets: ["Feeds"]),
+        .library(name: "Storage", targets: ["Storage"]),
+    ],
+    dependencies: [
+        // The only third-party dependency (MIT). See docs/ARCHITECTURE.md.
+        .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
     ],
     targets: [
         .target(name: "Feeds"),
+        .target(
+            name: "Storage",
+            dependencies: ["Feeds", .product(name: "GRDB", package: "GRDB.swift")]
+        ),
         .testTarget(
             name: "FeedsTests",
             dependencies: ["Feeds"],
             resources: [.copy("Fixtures")]
+        ),
+        .testTarget(
+            name: "StorageTests",
+            dependencies: ["Storage", "Feeds"]
         ),
     ]
 )
