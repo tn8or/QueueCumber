@@ -70,7 +70,12 @@ Device settings (Wi-Fi only, auto-download, X, cap, manual-download expiry, auto
 
 ## Feed refresh
 
-- Conditional GET (`ETag` / `If-Modified-Since`), with a per-show backoff for shows that rarely publish.
+- Conditional GET (`ETag` / `If-Modified-Since`), with a per-show backoff:
+  - a show is fetched at most every 15 minutes;
+  - a show with no new episode for 30 days, at most once a day;
+  - a broken or insecure-only feed is retried every 6 hours.
+
+  Pull to refresh ignores the backoff. Four feeds are fetched at a time.
 - Triggers: app open, CarPlay connect, `BGAppRefreshTask` (iOS decides the timing), and pull to refresh.
 - **No cleartext.** A plain `http://` feed is upgraded to `https://` and tried there. If that fails, the show is marked with the status **"Not available securely"**. There is no App Transport Security exception, for feeds or for episodes.
 - Requests carry no cookies and no identifiers, and use a `Queuecumber/<version>` User-Agent.
