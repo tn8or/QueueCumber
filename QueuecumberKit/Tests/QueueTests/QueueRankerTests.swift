@@ -131,17 +131,32 @@ struct QueueRankerTests {
         #expect(queue.first?.episodeKey == "weekly")
     }
 
-    @Test func queueIsCappedButKeepsManualEntries() {
+    @Test func queueIsCapped() {
         var settings = QueueRanker()
         settings.maxLength = 3
         let candidates = (0..<10).map { episode("e\($0)", show: "a", daysOld: Double($0)) }
         let queue = settings.rank(
             candidates: candidates,
             history: [],
-            manual: [ManualPlacement(episodeKey: "mine", position: 5)],
+            manual: [ManualPlacement(episodeKey: "mine", position: 1)],
             now: now
         )
-        #expect(keys(queue) == ["e0", "e1", "mine"])
+        #expect(keys(queue) == ["e0", "mine", "e1"])
+    }
+
+    @Test func cappingNeverMovesAManualEntry() {
+        var settings = QueueRanker()
+        settings.maxLength = 3
+        let candidates = (0..<10).map { episode("e\($0)", show: "a", daysOld: Double($0)) }
+        let queue = settings.rank(
+            candidates: candidates,
+            history: [],
+            manual: [ManualPlacement(episodeKey: "mine", position: 5), ManualPlacement(episodeKey: "also", position: 2)],
+            now: now
+        )
+        #expect(keys(queue) == ["e0", "e1", "also", "e2", "e3", "mine"])
+        #expect(queue.firstIndex { $0.episodeKey == "mine" } == 5)
+        #expect(queue.firstIndex { $0.episodeKey == "also" } == 2)
     }
 
     @Test func undatedEpisodesUseFirstSeen() {

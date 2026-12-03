@@ -96,7 +96,8 @@ public struct QueueRanker: Sendable {
     public var dailyFreshnessHalfLife: TimeInterval = 86_400
     /// A started episode gets this much on top.
     public var inProgressBonus: Double = 2
-    /// The longest queue the ranking builds.
+    /// The longest queue the ranking builds. A manual entry placed further
+    /// down still keeps its position, and the queue is filled up to it.
     public var maxLength: Int = 50
 
     public init() {}
@@ -147,22 +148,22 @@ public struct QueueRanker: Sendable {
             return a.episodeKey < b.episodeKey
         }
 
+        // Trim the ranked entries before placing the manual ones, so trimming
+        // never shifts a manual entry. Keep enough ranked entries to fill the
+        // slots in front of every manual entry: a manual entry further down
+        // than `maxLength` makes the queue longer rather than moving up.
+        let placements = manual.sorted { $0.position < $1.position }
+        var needed = 0
+        for (earlier, placement) in placements.enumerated() {
+            needed = max(needed, max(0, placement.position) - earlier)
+        }
+        let keep = max(maxLength - placements.count, needed)
+        var queue = Array(ranked.prefix(max(0, keep)))
+
         // Manual entries go back where the user put them.
-        var queue = ranked
-        for placement in manual.sorted(by: { $0.position < $1.position }) {
+        for placement in placements {
             let index = min(max(0, placement.position), queue.count)
             queue.insert(RankedEntry(episodeKey: placement.episodeKey, score: .infinity, reason: .manual), at: index)
-        }
-        if queue.count > maxLength {
-            // Trim ranked entries from the end; manual ones always stay.
-            var surplus = queue.count - maxLength
-            queue = Array(queue.reversed().filter { entry in
-                if surplus > 0, entry.reason != .manual {
-                    surplus -= 1
-                    return false
-                }
-                return true
-            }.reversed())
         }
         return queue
     }
