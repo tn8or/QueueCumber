@@ -68,7 +68,7 @@ struct FeedParserTests {
         #expect(ITunesDuration.parse(input) == expected)
     }
 
-    @Test(arguments: ["", "abc", "1:2:3:4", "-5", "0"])
+    @Test(arguments: ["", "abc", "1:2:3:4", "-5", "0", "inf", "nan", "1e3", "1e400", "0x10", "1.", ".5", "1:-30"])
     func rejectsBadDurations(input: String) {
         #expect(ITunesDuration.parse(input) == nil)
     }
