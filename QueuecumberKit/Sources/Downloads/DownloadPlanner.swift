@@ -62,6 +62,9 @@ public struct DownloadPlan: Equatable, Sendable {
     public var expire: [String] = []
     /// Downloads to delete now (files) or cancel (unfinished), and forget.
     public var remove: [String] = []
+    /// Failed downloads whose back-off is over. Those still wanted (and
+    /// within the cap) are also in `start`.
+    public var retry: [String] = []
 }
 
 /// Decides what to download and what to clean up. A pure function of the
@@ -80,10 +83,19 @@ public struct DownloadPlan: Equatable, Sendable {
 ///   they go X days after downloading. "Always" ones that drop out of the
 ///   newest N go 24 h later.
 /// - Everything from an unsubscribed show goes 24 h after unsubscribing.
+/// - A failed download is retried after 15 min, then 30, 60 … (at most a
+///   day), up to five times; it is forgotten once no longer wanted.
 /// - Nothing is deleted to make room; when the cap is reached, fewer new
 ///   episodes are downloaded. Manual downloads count towards the cap.
 public enum DownloadPlanner {
     public static let gracePeriod: TimeInterval = 24 * 60 * 60
+    /// A failed download is retried at most this many times by itself.
+    public static let maxAttempts = 5
+
+    /// Wait before retry number `attempts + 1`: 15 min, doubling, at most a day.
+    static func retryDelay(afterAttempts attempts: Int) -> TimeInterval {
+        min(24 * 60 * 60, 15 * 60 * pow(2, Double(max(0, attempts - 1))))
+    }
 
     /// Size assumed for an episode whose feed gives no length: its duration
     /// at 128 kbit/s, or 60 MB when the duration is unknown too.
@@ -150,7 +162,9 @@ public enum DownloadPlanner {
 
             if let show, let left = show.unsubscribedAt {
                 unwantedSince = left
-            } else if let playedAt = snapshot.completed[key] {
+            } else if let playedAt = snapshot.completed[key], playedAt >= (record.requestedAt ?? .distantPast) {
+                // Played after it was asked for. One downloaded again to
+                // listen to again waits for the next play.
                 unwantedSince = playedAt
             } else if show == nil {
                 // The episode or show is gone from the library.
@@ -173,8 +187,17 @@ public enum DownloadPlanner {
             }
 
             if record.state == .failed {
-                // Nothing on disk; forget it, and retry below if still wanted.
-                removing.insert(key)
+                // Nothing on disk. Forget it once it isn't wanted; otherwise
+                // keep it (the UI shows the failure) and retry after a
+                // back-off, a limited number of times.
+                if unwantedSince != nil || removeNow {
+                    removing.insert(key)
+                } else if record.attempts < maxAttempts,
+                          now.timeIntervalSince(record.failedAt ?? .distantPast) >= retryDelay(afterAttempts: record.attempts) {
+                    plan.retry.append(key)
+                } else {
+                    kept.insert(key)
+                }
                 continue
             }
             if removeNow {
@@ -205,8 +228,13 @@ public enum DownloadPlanner {
         }
 
         // 3. New downloads, queue first, within the cap.
-        let candidates = wantedAuto.map { ($0, DownloadOrigin.auto) }
+        var candidates = wantedAuto.map { ($0, DownloadOrigin.auto) }
             + wantedAlways.filter { !wantedAuto.contains($0) }.map { ($0, DownloadOrigin.always) }
+        // Manual downloads that failed aren't in the wanted sets; retry them last.
+        let origins = Dictionary(snapshot.downloads.map { ($0.episodeKey, $0.origin) }, uniquingKeysWith: { first, _ in first })
+        for key in plan.retry where !wanted.contains(key) {
+            candidates.append((key, origins[key] ?? .manual))
+        }
         for (key, origin) in candidates where !kept.contains(key) {
             guard let episode = episodes[key] else { continue }
             let size = estimatedBytes(episode)

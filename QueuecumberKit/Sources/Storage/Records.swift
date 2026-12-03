@@ -158,6 +158,13 @@ public struct DownloadRecord: Codable, Equatable, Sendable, FetchableRecord, Per
     public var finishedAt: Date?
     /// When the episode stopped being wanted; drives the 24 h cleanup.
     public var unwantedSince: Date?
+    /// When the download was asked for. An episode played before this is
+    /// being downloaded again, so the "played" cleanup doesn't apply yet.
+    public var requestedAt: Date?
+    /// Failed attempts so far. The executor increments it and sets
+    /// `failedAt` when a download fails; a manual retry resets it.
+    public var attempts: Int
+    public var failedAt: Date?
 
     public init(
         episodeKey: String,
@@ -166,7 +173,10 @@ public struct DownloadRecord: Codable, Equatable, Sendable, FetchableRecord, Per
         bytes: Int64? = nil,
         origin: DownloadOrigin,
         finishedAt: Date? = nil,
-        unwantedSince: Date? = nil
+        unwantedSince: Date? = nil,
+        requestedAt: Date? = nil,
+        attempts: Int = 0,
+        failedAt: Date? = nil
     ) {
         self.episodeKey = episodeKey
         self.state = state
@@ -175,5 +185,8 @@ public struct DownloadRecord: Codable, Equatable, Sendable, FetchableRecord, Per
         self.origin = origin
         self.finishedAt = finishedAt
         self.unwantedSince = unwantedSince
+        self.requestedAt = requestedAt
+        self.attempts = attempts
+        self.failedAt = failedAt
     }
 }

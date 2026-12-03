@@ -24,8 +24,8 @@ public enum DownloadCoordinator {
         // runs at the same time (a refresh and a queue edit, say) can't both
         // decide to start the same episode or act on a stale plan.
         try library.downloadTransaction { tx in
-            let snapshot = try snapshot(tx, queue: queue)
-            let plan = DownloadPlanner.plan(snapshot, settings: settings, now: now)
+            let current = try snapshot(tx, queue: queue)
+            let plan = DownloadPlanner.plan(current, settings: settings, now: now)
 
             try tx.updateDownloads(
                 markUnwanted: plan.markUnwanted,
@@ -33,8 +33,18 @@ public enum DownloadCoordinator {
                 expire: plan.expire,
                 remove: plan.remove
             )
+            let existing = Dictionary(current.downloads.map { ($0.episodeKey, $0) }, uniquingKeysWith: { first, _ in first })
             for start in plan.start {
-                try tx.saveDownload(DownloadRecord(episodeKey: start.episodeKey, state: .queued, origin: start.origin))
+                // A retry keeps its attempt count, so the back-off grows.
+                let previous = existing[start.episodeKey]
+                try tx.saveDownload(DownloadRecord(
+                    episodeKey: start.episodeKey,
+                    state: .queued,
+                    origin: start.origin,
+                    requestedAt: previous?.requestedAt ?? now,
+                    attempts: previous?.attempts ?? 0,
+                    failedAt: previous?.failedAt
+                ))
             }
             return plan
         }

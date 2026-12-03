@@ -236,8 +236,62 @@ struct CleanupTests {
 
     @Test func failedDownloadsAreRetriedIfStillWanted() {
         let result = plan(episodes: [ep("e1", of: "a")], queue: ["e1"], downloads: [dl("e1", .auto, state: .failed)])
-        #expect(result.remove == ["e1"])
+        #expect(result.remove.isEmpty)
+        #expect(result.retry == ["e1"])
         #expect(result.start.map(\.episodeKey) == ["e1"])
+    }
+
+    @Test func failedRetriesBackOff() {
+        var failed = dl("e1", .auto, state: .failed)
+        failed.attempts = 2
+        failed.failedAt = now.addingTimeInterval(-20 * 60) // second retry waits 30 min
+        let waiting = plan(episodes: [ep("e1", of: "a")], queue: ["e1"], downloads: [failed])
+        #expect(waiting.start.isEmpty)
+        #expect(waiting.remove.isEmpty)
+
+        failed.failedAt = now.addingTimeInterval(-31 * 60)
+        let due = plan(episodes: [ep("e1", of: "a")], queue: ["e1"], downloads: [failed])
+        #expect(due.start.map(\.episodeKey) == ["e1"])
+    }
+
+    @Test func failedDownloadsGiveUpAfterFiveAttempts() {
+        var failed = dl("e1", .auto, state: .failed)
+        failed.attempts = DownloadPlanner.maxAttempts
+        failed.failedAt = now.addingTimeInterval(-7 * day)
+        let result = plan(episodes: [ep("e1", of: "a")], queue: ["e1"], downloads: [failed])
+        #expect(result.start.isEmpty)
+        #expect(result.remove.isEmpty) // kept, so the UI can show the failure
+    }
+
+    @Test func failedDownloadsAreForgottenOnceUnwanted() {
+        let result = plan(episodes: [ep("e1", of: "a")], queue: [], downloads: [dl("e1", .auto, state: .failed)])
+        #expect(result.remove == ["e1"])
+        #expect(result.start.isEmpty)
+    }
+
+    @Test func failedManualDownloadsAreRetriedToo() {
+        let result = plan(episodes: [ep("e1", of: "a")], downloads: [dl("e1", .manual, state: .failed)])
+        #expect(result.start == [DownloadPlan.Start(episodeKey: "e1", origin: .manual)])
+    }
+
+    @Test func episodePlayedBeforeItWasDownloadedAgainIsKept() {
+        var again = dl("e1", .manual)
+        again.requestedAt = now.addingTimeInterval(-2 * hour)
+        let result = plan(
+            episodes: [ep("e1", of: "a")],
+            completed: ["e1": now.addingTimeInterval(-21 * day)],
+            downloads: [again]
+        )
+        #expect(result.remove.isEmpty)
+        #expect(result.markUnwanted.isEmpty)
+
+        // Once it's played again, the usual 24 h rule applies.
+        let replayed = plan(
+            episodes: [ep("e1", of: "a")],
+            completed: ["e1": now.addingTimeInterval(-hour)],
+            downloads: [again]
+        )
+        #expect(replayed.markUnwanted == ["e1": now.addingTimeInterval(-hour)])
     }
 }
 

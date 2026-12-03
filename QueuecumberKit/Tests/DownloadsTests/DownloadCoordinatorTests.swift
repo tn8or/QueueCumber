@@ -46,6 +46,20 @@ struct DownloadCoordinatorTests {
         #expect(second.start.isEmpty)
     }
 
+    @Test func retriesKeepTheirAttemptCount() throws {
+        let (library, _, keys) = try library(episodes: 1)
+        try library.saveDownload(DownloadRecord(
+            episodeKey: keys[0], state: .failed, origin: .auto,
+            requestedAt: now.addingTimeInterval(-86_400), attempts: 1, failedAt: now.addingTimeInterval(-3600)
+        ))
+        let plan = try DownloadCoordinator.run(library: library, queue: keys, settings: DownloadSettings(), now: now)
+        #expect(plan.retry == keys)
+        let record = try #require(try library.download(keys[0]))
+        #expect(record.state == .queued)
+        #expect(record.attempts == 1)
+        #expect(record.requestedAt == now.addingTimeInterval(-86_400))
+    }
+
     @Test func overlappingRunsStartEachEpisodeOnce() async throws {
         let (library, _, keys) = try library(episodes: 3)
         let fixed = now
