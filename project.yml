@@ -6,7 +6,7 @@
 name: Queuecumber
 
 options:
-  bundleIdPrefix: dk.tommyeriksen
+  bundleIdPrefix: dk.queuecumber
   deploymentTarget:
     iOS: "26.0" # current and previous major iOS only
   createIntermediateGroups: true
@@ -38,7 +38,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dk.tommyeriksen.queuecumber
+        PRODUCT_BUNDLE_IDENTIFIER: dk.queuecumber.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"
@@ -56,4 +56,4 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: dk.tommyeriksen.queuecumber.tests
+        PRODUCT_BUNDLE_IDENTIFIER: dk.queuecumber.app.tests
