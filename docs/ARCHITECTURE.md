@@ -4,7 +4,8 @@ Status: **proposal, awaiting approval.** Decisions already made are referenced b
 
 ## Constraints
 
-- iPhone and CarPlay, iOS 26+ (current and previous major), SwiftUI.
+- iPhone, iPad and CarPlay, iOS/iPadOS 26+ (current and previous major), SwiftUI. The iPad app also runs on Apple silicon Macs ("Designed for iPad").
+- UI in English to start; all strings localisable from day one.
 - Everything works offline and on-device. No Queuecumber server.
 - No analytics, crash reporting or other third-party SDKs. The only planned dependency is [GRDB](https://github.com/groue/GRDB.swift) (MIT).
 - Optional iCloud sync (POD-1). Turning it off must leave a fully working app.
@@ -24,7 +25,13 @@ One local Swift package, `QueuecumberKit`, holds everything that isn't UI, so it
 | `Search` | Podcast Index / Apple search clients (POD-11) |
 | `Import` | Shortcut hand-off and OPML import/export (POD-2) |
 
-The app target holds SwiftUI views, the player (`AVPlayer`, Now Playing, remote commands) and the CarPlay scene.
+The app target holds SwiftUI views, the player, and the CarPlay scene.
+
+**Player:**
+- Built on `AVPlayer`, with Now Playing and remote commands. It plays audio and video episodes; video gets an inline player and Picture in Picture.
+- CarPlay is audio-only by Apple's rules, so a video episode plays its sound in the car.
+- v1: playback speed per show and a sleep timer.
+- Audio goes through an audio-processing tap from the start, so silence trimming and volume levelling can be added later without rebuilding the player.
 
 The feed parser is our own, built on Foundation's `XMLParser`, rather than a third-party feed library.
 
@@ -37,7 +44,7 @@ All IDs are deterministic, so two devices create the same IDs for the same show 
 
 | Table | Key fields | Synced |
 |---|---|---|
-| `podcast` | key, feedURL, title, author, artworkURL, podcastGUID, etag, lastModified, lastRefreshAt, **downloadPolicy** (`followQueue` / `always` / `never`), **alwaysMaxEpisodes** (default 3), subscribedAt | Subscription, title and downloadPolicy only |
+| `podcast` | key, feedURL, title, author, artworkURL, podcastGUID, etag, lastModified, lastRefreshAt, **downloadPolicy** (`followQueue` / `always` / `never`), **alwaysMaxEpisodes** (default 3), **playbackSpeed** (default 1.0), subscribedAt | Subscription, title, downloadPolicy, alwaysMaxEpisodes and playbackSpeed |
 | `episode` | key, podcastKey, guid, title, publishedAt, duration, enclosureURL, enclosureLength, mimeType, summary | **No.** Rebuilt from the feeds on each device |
 | `playState` | episodeKey, position, completedAt, lastPlayedAt | Yes |
 | `listeningEvent` | id, episodeKey, podcastKey, kind (`started`, `finished`, `skipped`, `abandoned`, `removedFromQueue`, `movedUp`, `movedDown`), at, position | Yes (append-only) |
