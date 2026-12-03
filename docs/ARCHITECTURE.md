@@ -41,19 +41,23 @@ All IDs are deterministic, so two devices create the same IDs for the same show 
 | `episode` | key, podcastKey, guid, title, publishedAt, duration, enclosureURL, enclosureLength, mimeType, summary | **No.** Rebuilt from the feeds on each device |
 | `playState` | episodeKey, position, completedAt, lastPlayedAt | Yes |
 | `listeningEvent` | id, episodeKey, podcastKey, kind (`started`, `finished`, `skipped`, `abandoned`, `removedFromQueue`, `movedUp`, `movedDown`), at, position | Yes (append-only) |
-| `queueEntry` | episodeKey, position, origin (`auto` / `manual`), pinned | Manual entries only |
+| `queueEntry` | episodeKey, position, origin (`auto` / `manual`), pinned | Only in shared-queue mode (see Sync) |
 | `download` | episodeKey, state, localFile, bytes, origin (`auto` / `manual`), finishedAt | **No.** Device-local |
 
-Device settings (Wi-Fi only, auto-download, X, cap, autoplay, search provider, sync on/off) live in `UserDefaults` and are not synced.
+Device settings (Wi-Fi only, auto-download, X, cap, autoplay, search provider, sync on/off, shared queue on/off) live in `UserDefaults` and are not synced.
 
 ## Sync (when enabled)
 
 - `CKSyncEngine` against the user's **private** database, in a custom zone `Library`. CloudKit container: `iCloud.dk.queuecumber.app`.
-- Record types: `Subscription`, `PlayState`, `ListeningEvent`, `QueueOverride`. Episodes are never uploaded; each device rebuilds them from the feeds.
+- Record types: `Subscription`, `PlayState`, `ListeningEvent`, `SharedQueue`. Episodes are never uploaded; each device rebuilds them from the feeds.
+- **Queue mode is a per-device switch:**
+  - **Shared queue:** the device joins one queue shared by every device that has it switched on. That queue is a single `SharedQueue` record holding the ordered episode keys, manual edits and pins. Whichever device re-ranks or edits it writes the new order.
+  - **Separate queue** (default): the device keeps its own queue, ranked locally. Listening history still syncs, so the show affinity is learnt from everything you hear, while the order and manual edits stay on this device.
 - Conflicts are resolved per record type:
   - `PlayState`: the most recent `lastPlayedAt` wins.
   - `Subscription`: last writer wins per field.
   - `ListeningEvent`: append-only, so it cannot conflict.
+  - `SharedQueue`: last writer wins for the order. Manual edits from both sides are merged before the losing side re-ranks, so a manual change is never silently dropped.
 - Growth: events older than 180 days are compacted into per-show totals, locally and in CloudKit.
 - Turning sync off stops the engine and keeps local data. A separate "Remove iCloud data" button deletes the zone.
 
@@ -61,7 +65,7 @@ Device settings (Wi-Fi only, auto-download, X, cap, autoplay, search provider, s
 
 - Conditional GET (`ETag` / `If-Modified-Since`), with a per-show backoff for shows that rarely publish.
 - Triggers: app open, CarPlay connect, `BGAppRefreshTask` (iOS decides the timing), and pull to refresh.
-- Plain `http://` feeds: first try the same URL over https; see open question 1 for what happens if that fails.
+- **No cleartext.** A plain `http://` feed is upgraded to `https://` and tried there. If that fails, the show is marked **broken** and the user is told why ("This feed is only available over an insecure connection"). There is no App Transport Security exception, for feeds or for episodes.
 - Requests carry no cookies and no identifiers, and use a `Queuecumber/<version>` User-Agent.
 
 ## Queue ranking v1
@@ -90,7 +94,7 @@ The app can show the user why an episode is where it is ("You finish most episod
 
 Nothing else.
 
-## Open questions for Tommy
+## Decided in review
 
-1. **`http://` feeds that don't work over https.** Either allow cleartext for feed and episode downloads (an App Transport Security exception, which needs a justification at App Review), or refuse them and tell the user. Your list has at least two such feeds.
-2. **Sync scope.** Is syncing play position and listening history enough, or should the queue order itself sync too? The proposal syncs only manual queue edits, and each device ranks the rest locally.
+1. **Cleartext:** `http://` feeds are tried over https, otherwise reported as broken. No ATS exception.
+2. **Queue order across devices:** a per-device switch between a shared queue and a separate one (see Sync).
