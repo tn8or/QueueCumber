@@ -39,6 +39,34 @@ public enum FeedURL {
         return url
     }
 
+    /// True when `normalise` had to upgrade the address from a cleartext
+    /// scheme. A failure to reach such a feed over https is reported as
+    /// "Not available securely" rather than as a network error.
+    public static func wasUpgraded(_ string: String) -> Bool {
+        let scheme = URLComponents(string: unwrapped(string))?.scheme?.lowercased()
+        return scheme != nil && scheme != "https"
+    }
+
+    /// Rewrites a redirect target to https, or returns nil when it can't be
+    /// made secure. Used for redirects during feed and episode downloads.
+    public static func secureRedirect(_ request: URLRequest) -> URLRequest? {
+        guard let url = request.url,
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        else { return nil }
+        switch components.scheme?.lowercased() {
+        case "https":
+            return request
+        case "http":
+            components.scheme = "https"
+            if components.port == 80 { components.port = nil }
+            var secure = request
+            secure.url = components.url
+            return secure.url == nil ? nil : secure
+        default:
+            return nil
+        }
+    }
+
     /// Trims whitespace and removes a pseudo-scheme prefix wrapped around a
     /// full address (`feed:https://…`, `pcast:http://…`, `itpc:https://…`).
     /// The `feed://host/…` form is left alone; `normalise` rewrites it.
