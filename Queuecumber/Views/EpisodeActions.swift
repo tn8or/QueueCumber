@@ -9,6 +9,7 @@ import SwiftUI
 /// queue it, download it, mark it played.
 struct EpisodeActions: ViewModifier {
     @Environment(AppModel.self) private var model
+    @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.cucumber
     let episode: Episode
     let download: DownloadState?
     let played: Bool
@@ -21,7 +22,7 @@ struct EpisodeActions: ViewModifier {
                 Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
                     model.addToQueue(episode.key, .next)
                 }
-                .tint(.accentColor)
+                .tint(accent.color)
                 Button("Play Last", systemImage: "text.line.last.and.arrowtriangle.forward") {
                     model.addToQueue(episode.key, .last)
                 }

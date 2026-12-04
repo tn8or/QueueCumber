@@ -7,6 +7,7 @@ import SwiftUI
 
 /// The queue: tap to play, swipe or long press for more, pull to refresh.
 struct UpNextView: View {
+    @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.cucumber
     @Environment(AppModel.self) private var model
     @State private var addingShow = false
 
@@ -42,7 +43,7 @@ struct UpNextView: View {
                     Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
                         model.addToQueue(episode.key, .next)
                     }
-                    .tint(.accentColor)
+                    .tint(accent.color)
                 }
                 // A long press opens the menu; it never starts playback.
                 .contextMenu {
