@@ -109,6 +109,10 @@ enum Schema {
             }
         }
 
+        migrator.registerMigration("v5-sync") { db in
+            try SyncSchema.create(db)
+        }
+
         return migrator
     }
 }
