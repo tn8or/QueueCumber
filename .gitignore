@@ -25,3 +25,4 @@ QueuecumberKit/LocalFixtures/
 # Test results and screenshots from CI
 TestResults.xcresult/
 screenshots/
+.ci-build/
