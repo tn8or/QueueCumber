@@ -103,6 +103,12 @@ enum Schema {
             }
         }
 
+        migrator.registerMigration("v4-episode-artwork") { db in
+            try db.alter(table: "episode") { t in
+                t.add(column: "artworkURL", .text)
+            }
+        }
+
         return migrator
     }
 }

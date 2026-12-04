@@ -51,7 +51,7 @@ All IDs are deterministic, so two devices create the same IDs for the same show 
 | Table | Key fields | Synced |
 |---|---|---|
 | `podcast` | key, feedURL, title, author, artworkURL, podcastGUID, etag, lastModified, lastRefreshAt, **downloadPolicy** (`followQueue` / `always` / `never`), **alwaysMaxEpisodes** (default 3), **playbackSpeed** (default 1.0), subscribedAt | Subscription, title, downloadPolicy, alwaysMaxEpisodes and playbackSpeed |
-| `episode` | key, podcastKey, guid, title, publishedAt, duration, enclosureURL, enclosureLength, mimeType, summary | **No.** Rebuilt from the feeds on each device |
+| `episode` | key, podcastKey, guid, title, publishedAt, duration, enclosureURL, enclosureLength, mimeType, summary, artworkURL (the episode's own image; the show's is used when empty) | **No.** Rebuilt from the feeds on each device |
 | `playState` | episodeKey, position, completedAt, lastPlayedAt | Yes |
 | `listeningEvent` | id, episodeKey, podcastKey, kind (`started`, `finished`, `skipped`, `abandoned`, `removedFromQueue`, `movedUp`, `movedDown`), at, position | Yes (append-only) |
 | `queueEntry` | episodeKey, position, origin (`auto` / `manual`), pinned | Only in shared-queue mode (see Sync) |

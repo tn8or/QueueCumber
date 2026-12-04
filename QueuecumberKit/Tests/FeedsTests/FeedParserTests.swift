@@ -34,6 +34,13 @@ struct FeedParserTests {
         #expect(episode.enclosure.length == 12_345_678)
         #expect(episode.enclosure.isVideo == false)
         #expect(episode.publishedAt == Date(timeIntervalSince1970: 1_796_191_200)) // 2026-12-02 06:00 UTC
+        #expect(episode.artworkURL == URL(string: "https://example.com/ep2.jpg"))
+    }
+
+    @Test func episodeArtworkDoesNotReplaceTheShows() throws {
+        let feed = try FeedParser.parse(fixture("basic"))
+        #expect(feed.artworkURL == URL(string: "https://example.com/art.jpg"))
+        #expect(feed.episodes[1].artworkURL == nil)
     }
 
     @Test func fallsBackToEnclosureURLAsGUID() throws {
