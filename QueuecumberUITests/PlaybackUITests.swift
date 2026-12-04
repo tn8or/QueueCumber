@@ -127,6 +127,13 @@ final class PlaybackUITests: XCTestCase {
         app.buttons["library.settings"].tap()
         XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
         screenshot("11 Settings")
+
+        // The accent colour follows the setting at once.
+        app.buttons["settings.accent"].tap()
+        app.buttons["Orange"].tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
+        screenshot("11b Orange accent")
         app.buttons["settings.done"].tap()
     }
 }

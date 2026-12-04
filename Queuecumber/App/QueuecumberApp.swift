@@ -11,11 +11,13 @@ struct QueuecumberApp: App {
 
     @State private var model = UITestSeed.isActive ? UITestSeed.makeModel() : AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.cucumber
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
+                .tint(accent.color)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { Self.scheduleRefresh() }

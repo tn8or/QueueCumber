@@ -10,6 +10,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.cucumber
 
     static let skipChoices: [TimeInterval] = [10, 15, 30, 45, 60]
     static let capChoices: [Int64] = [1, 2, 5, 10, 20].map { $0 * 1_000_000_000 }
@@ -51,6 +52,22 @@ struct SettingsView: View {
                     Text("Downloads")
                 } footer: {
                     Text("The top \(model.downloadSettings.queueDepth) episodes in Up Next are kept downloaded. Played episodes are removed a day later. Downloads you start yourself use any connection.")
+                }
+
+                Section("Appearance") {
+                    Picker("Color", selection: $accent) {
+                        ForEach(AccentChoice.allCases) { choice in
+                            Label {
+                                Text(choice.name)
+                            } icon: {
+                                Image(systemName: "circle.fill")
+                                    .foregroundStyle(choice.color)
+                            }
+                            .tag(choice)
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
+                    .accessibilityIdentifier("settings.accent")
                 }
 
                 Section("About") {
