@@ -52,8 +52,10 @@ struct CloudRecordsTests {
         CloudRecords.fill(record, with: .podcast(SyncedShow(
             key: "show", feedURL: URL(string: "https://example.com/private?token=1")!, title: "x", subscribedAt: now
         )), changedAt: now)
-        #expect(record.allKeys().isEmpty)
-        #expect(!record.encryptedValues.allKeys().isEmpty)
+        // allKeys() lists encrypted keys too, so check they're all there.
+        #expect(Set(record.encryptedValues.allKeys()) == [
+            "changedAt", "feedURL", "title", "subscribedAt", "downloadPolicy", "alwaysMaxEpisodes", "playbackSpeed",
+        ])
         #expect(record.recordType == "Subscription")
     }
 
