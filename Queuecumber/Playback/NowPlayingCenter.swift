@@ -4,11 +4,15 @@
 
 import MediaPlayer
 import Playback
+import UIKit
 
 /// Lock screen, Control Centre, headphone and car controls.
 @MainActor
 final class NowPlayingCenter {
     private weak var model: AppModel?
+    /// The lock-screen artwork for the current address, made once.
+    private var artwork: (url: URL, item: MPMediaItemArtwork)?
+    private var loadingArtwork: URL?
 
     init(model: AppModel) {
         self.model = model
@@ -76,6 +80,35 @@ final class NowPlayingCenter {
         if let duration = model.engine.duration {
             info[MPMediaItemPropertyPlaybackDuration] = duration
         }
+        if let item = artworkItem(for: model.artworkURL(for: episode)) {
+            info[MPMediaItemPropertyArtwork] = item
+        }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    /// The artwork for the lock screen if it's on the device; otherwise
+    /// starts fetching it and updates again when it arrives.
+    private func artworkItem(for url: URL?) -> MPMediaItemArtwork? {
+        guard let url, let model else { return nil }
+        if let artwork, artwork.url == url { return artwork.item }
+        if let file = model.artwork.cachedFile(for: url), let image = UIImage(contentsOfFile: file.path) {
+            // The handler runs on a background queue, so it must not be
+            // main-actor isolated.
+            let item = MPMediaItemArtwork(boundsSize: image.size) { @Sendable _ in image }
+            artwork = (url, item)
+            return item
+        }
+        if loadingArtwork != url {
+            loadingArtwork = url
+            let store = model.artwork
+            Task { [weak self] in
+                let file = await store.file(for: url)
+                // Cleared either way: after a failure the next update asks
+                // again, and the store decides when to really retry.
+                if self?.loadingArtwork == url { self?.loadingArtwork = nil }
+                if file != nil { self?.update() }
+            }
+        }
+        return nil
     }
 }

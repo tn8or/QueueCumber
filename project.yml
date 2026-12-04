@@ -42,6 +42,8 @@ targets:
         product: Queue
       - package: QueuecumberKit
         product: Playback
+      - package: QueuecumberKit
+        product: Artwork
     info:
       path: Queuecumber/Info.plist
       properties:

@@ -19,6 +19,7 @@ struct UpNextView: View {
                     EpisodeRow(
                         episode: episode,
                         show: model.showTitle(episode.podcastKey),
+                        artwork: model.artworkURL(for: episode),
                         isCurrent: model.playback.current?.key == episode.key
                     )
                 }
@@ -64,9 +65,22 @@ struct UpNextView: View {
 struct EpisodeRow: View {
     let episode: Episode
     let show: String
+    let artwork: URL?
     var isCurrent = false
 
     var body: some View {
+        HStack(spacing: 12) {
+            ArtworkView(url: artwork, cornerRadius: 6)
+                .frame(width: 56, height: 56)
+            details
+        }
+        .padding(.vertical, 2)
+        // The whole row is tappable, not just the text.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
+
+    private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(show)
                 .font(.caption)
@@ -86,9 +100,6 @@ struct EpisodeRow: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 2)
-        // The whole row is tappable, not just the text.
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
     }
 }

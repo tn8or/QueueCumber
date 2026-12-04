@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import Artwork
 import Feeds
 import Foundation
 import Refresh
@@ -27,7 +28,7 @@ enum UITestSeed {
         let feed = ParsedFeed(
             title: showTitle,
             author: "Queuecumber",
-            artworkURL: nil,
+            artworkURL: URL(string: "https://uitest.queuecumber.dk/show-art.png"),
             podcastGUID: nil,
             episodes: episodeTitles.enumerated().map { index, title in
                 ParsedEpisode(
@@ -37,12 +38,27 @@ enum UITestSeed {
                     publishedAt: now.addingTimeInterval(-Double(index + 1) * 3600),
                     duration: 20,
                     enclosure: Enclosure(url: clip, length: nil, mimeType: "audio/mp4"),
-                    summary: nil
+                    summary: nil,
+                    // The second episode has its own artwork; the others use the show's.
+                    artworkURL: index == 1 ? URL(string: "https://uitest.queuecumber.dk/episode-art.png") : nil
                 )
             }
         )
         try! library.apply(.updated(feed, Validators(), movedTo: nil), to: key, now: now)
         try! QueueMaintainer().rebuild(library: library, now: now)
-        return AppModel(library: library)
+        let artworkCache = FileManager.default.temporaryDirectory
+            .appendingPathComponent("uitest-artwork-\(UUID().uuidString)", isDirectory: true)
+        return AppModel(library: library, artwork: ArtworkStore(directory: artworkCache, source: BundledArtwork()))
+    }
+}
+
+/// Serves the test artwork from the app bundle instead of the network.
+struct BundledArtwork: ArtworkSource {
+    func data(for url: URL, limit: Int) async throws -> Data {
+        let name = url.deletingPathExtension().lastPathComponent
+        guard let file = Bundle.main.url(forResource: name, withExtension: url.pathExtension) else {
+            throw ArtworkError.badResponse
+        }
+        return try Data(contentsOf: file)
     }
 }

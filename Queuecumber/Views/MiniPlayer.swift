@@ -12,6 +12,10 @@ struct MiniPlayer: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            if let episode = model.playback.current {
+                ArtworkView(url: model.artworkURL(for: episode), cornerRadius: 6)
+                    .frame(width: 36, height: 36)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 if let episode = model.playback.current {
                     Text(episode.title).font(.subheadline.weight(.medium)).lineLimit(1)
