@@ -79,6 +79,9 @@ jobs:
           UDID=$(xcrun simctl create "CI-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$DEVICE_TYPE" "$RUNTIME")
           echo "Created $UDID ($DEVICE_TYPE, $RUNTIME)"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          # Boot it now and wait until it's fully up, so the first UI test
+          # doesn't time out launching the app on a device still booting.
+          xcrun simctl bootstatus "$UDID" -b
 
       - name: Build and test
         run: |
@@ -123,4 +126,6 @@ jobs:
 
       - name: Delete the job's simulator
         if: always() && env.SIM_UDID != ''
-        run: xcrun simctl delete "$SIM_UDID" || true
+        run: |
+          xcrun simctl shutdown "$SIM_UDID" 2>/dev/null || true
+          xcrun simctl delete "$SIM_UDID" || true
