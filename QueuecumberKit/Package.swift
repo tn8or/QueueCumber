@@ -14,7 +14,7 @@ let package = Package(
     ],
     dependencies: [
         // The only third-party dependency (MIT). See docs/ARCHITECTURE.md.
-        .package(url: "https://github.com/groue/GRDB.swift", from: "7.0.0"),
+        .package(url: "https://github.com/groue/GRDB.swift", from: "7.12.1"),
     ],
     targets: [
         .target(name: "Feeds"),
