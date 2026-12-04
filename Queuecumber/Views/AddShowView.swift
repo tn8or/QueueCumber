@@ -75,10 +75,14 @@ struct AddShowView: View {
             addMany(found)
             return
         }
+        // One address found in the text (with a label, quotes or brackets
+        // around it): use just that. Otherwise try the text as it is, so an
+        // unusable one gets the usual explanation.
+        let address = found.first ?? text.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             adding = true
             model.problem = nil
-            let added = await model.subscribe(to: text.trimmingCharacters(in: .whitespacesAndNewlines))
+            let added = await model.subscribe(to: address)
             adding = false
             if added && model.problem == nil { dismiss() }
         }
@@ -104,10 +108,13 @@ struct AddShowView: View {
             adding = true
             model.problem = nil
             result = String(localized: "Adding \(found.count) shows…")
-            let added = await model.subscribeAll(found)
+            let outcome = await model.subscribeAll(found)
             adding = false
-            result = String(localized: "Added \(added) of \(found.count) shows.")
-            if added == found.count && model.problem == nil { dismiss() }
+            if outcome.failed == 0 && model.problem == nil {
+                dismiss()
+            } else {
+                result = String(localized: "Added \(outcome.added) of \(found.count) shows. \(outcome.failed) couldn't be added or fetched; any that were added stay in your Library and are tried again later.")
+            }
         }
     }
 }

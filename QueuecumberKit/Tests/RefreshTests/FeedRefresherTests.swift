@@ -144,7 +144,24 @@ struct FeedRefresherTests {
         #expect(source.calls.count == 1)
     }
 
-    @Test func insecureOnlyFeedIsMarked() async throws {
+    @Test func refreshesOnlyTheGivenShows() async throws {
+        let library = try Library.inMemory()
+        let a = try library.subscribe(to: "https://a.example.com/feed", now: now)
+        let b = try library.subscribe(to: "https://b.example.com/feed", now: now)
+        let source = StubSource([
+            "https://a.example.com/feed": updated(feed("Alpha"), etag: nil),
+            "https://b.example.com/feed": .failure(.httpStatus(404)),
+        ])
+        let fixed = now
+        let summary = try await FeedRefresher(source: source)
+            .refreshAll(library: library, policy: NetworkPolicy(wifiOnly: false), only: [b], now: { fixed })
+        #expect(summary.failed == [b: .httpStatus(404)])
+        #expect(summary.updated.isEmpty)
+        #expect(source.calls.count == 1)
+        #expect(try library.podcast(a)?.lastRefreshAt == nil)
+    }
+
+        @Test func insecureOnlyFeedIsMarked() async throws {
         let library = try Library.inMemory()
         let key = try library.subscribe(to: "http://plain.example.com/feed", now: now)
         let source = StubSource(["https://plain.example.com/feed": .failure(.insecureOnly)])

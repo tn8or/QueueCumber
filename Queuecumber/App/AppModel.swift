@@ -155,17 +155,34 @@ final class AppModel {
         return false
     }
 
-    /// Subscribes to many shows at once (an OPML import or a pasted list),
-    /// then fetches them all in one refresh. Returns how many were added.
-    func subscribeAll(_ addresses: [String]) async -> Int {
-        var added = 0
-        for address in addresses where (try? library.subscribe(to: address)) != nil {
-            added += 1
+    /// Subscribes to many shows at once (an OPML import or a pasted list)
+    /// and fetches just those, a few at a time, even while another refresh
+    /// runs.
+    func subscribeAll(_ addresses: [String]) async -> (added: Int, failed: Int) {
+        var keys = Set<String>()
+        var failed = 0
+        for address in addresses {
+            if let key = try? library.subscribe(to: address) {
+                keys.insert(key)
+            } else {
+                failed += 1
+            }
         }
-        if added > 0 {
-            await refresh()
+        guard !keys.isEmpty else { return (0, failed) }
+        do {
+            let summary = try await refresher.refreshAll(
+                library: library, policy: NetworkPolicy(wifiOnly: false), only: keys
+            )
+            failed += summary.failed.count
+            try maintainer.rebuild(library: library)
+        } catch {
+            problem = String(localized: "Couldn't refresh your shows.")
         }
-        return added
+        showTitles = [:]
+        showArtwork = [:]
+        reloadQueue()
+        runDownloads()
+        return (addresses.count - failed, failed)
     }
 
     /// Checks every show for new episodes (all of them when `force`, as for
