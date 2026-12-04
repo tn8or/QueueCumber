@@ -39,6 +39,42 @@ public struct Podcast: Codable, Equatable, Sendable, FetchableRecord, Persistabl
     public var playbackSpeed: Double
     public var subscribedAt: Date
     public var unsubscribedAt: Date?
+
+    public init(
+        key: String,
+        feedURL: URL,
+        title: String,
+        author: String? = nil,
+        artworkURL: URL? = nil,
+        podcastGUID: String? = nil,
+        etag: String? = nil,
+        lastModified: String? = nil,
+        lastRefreshAt: Date? = nil,
+        status: FeedStatus = .ok,
+        upgradedFromHTTP: Bool = false,
+        downloadPolicy: DownloadPolicy = .followQueue,
+        alwaysMaxEpisodes: Int = 3,
+        playbackSpeed: Double = 1.0,
+        subscribedAt: Date,
+        unsubscribedAt: Date? = nil
+    ) {
+        self.key = key
+        self.feedURL = feedURL
+        self.title = title
+        self.author = author
+        self.artworkURL = artworkURL
+        self.podcastGUID = podcastGUID
+        self.etag = etag
+        self.lastModified = lastModified
+        self.lastRefreshAt = lastRefreshAt
+        self.status = status
+        self.upgradedFromHTTP = upgradedFromHTTP
+        self.downloadPolicy = downloadPolicy
+        self.alwaysMaxEpisodes = alwaysMaxEpisodes
+        self.playbackSpeed = playbackSpeed
+        self.subscribedAt = subscribedAt
+        self.unsubscribedAt = unsubscribedAt
+    }
 }
 
 public struct Episode: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord {
@@ -56,4 +92,101 @@ public struct Episode: Codable, Equatable, Sendable, FetchableRecord, Persistabl
     public var isVideo: Bool
     public var summary: String?
     public var firstSeenAt: Date
+
+    public init(
+        key: String,
+        podcastKey: String,
+        guid: String,
+        title: String,
+        publishedAt: Date? = nil,
+        duration: TimeInterval? = nil,
+        enclosureURL: URL,
+        enclosureLength: Int64? = nil,
+        mimeType: String? = nil,
+        isVideo: Bool = false,
+        summary: String? = nil,
+        firstSeenAt: Date
+    ) {
+        self.key = key
+        self.podcastKey = podcastKey
+        self.guid = guid
+        self.title = title
+        self.publishedAt = publishedAt
+        self.duration = duration
+        self.enclosureURL = enclosureURL
+        self.enclosureLength = enclosureLength
+        self.mimeType = mimeType
+        self.isVideo = isVideo
+        self.summary = summary
+        self.firstSeenAt = firstSeenAt
+    }
+}
+
+
+
+/// Why an episode was downloaded. Decides which cleanup rules apply
+/// (see "Downloads" in ARCHITECTURE.md).
+public enum DownloadOrigin: String, Codable, Sendable, DatabaseValueConvertible {
+    /// Part of the top of the queue.
+    case auto
+    /// From a show set to "Always download".
+    case always
+    /// Downloaded by the user.
+    case manual
+}
+
+public enum DownloadState: String, Codable, Sendable, DatabaseValueConvertible {
+    case queued
+    case downloading
+    case done
+    case failed
+    /// Removed by the "Keep manual downloads for X days" rule. The record
+    /// stays, without a file, so the episode isn't downloaded straight back.
+    case expired
+}
+
+public struct DownloadRecord: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "download"
+
+    public var episodeKey: String
+    public var state: DownloadState
+    /// File name inside the app's downloads folder, once finished.
+    public var localFile: String?
+    public var bytes: Int64?
+    public var origin: DownloadOrigin
+    /// When the download finished.
+    public var finishedAt: Date?
+    /// When the episode stopped being wanted; drives the 24 h cleanup.
+    public var unwantedSince: Date?
+    /// When the download was asked for. An episode played before this is
+    /// being downloaded again, so the "played" cleanup doesn't apply yet.
+    public var requestedAt: Date?
+    /// Failed attempts so far. The executor increments it and sets
+    /// `failedAt` when a download fails; a manual retry resets it.
+    public var attempts: Int
+    public var failedAt: Date?
+
+    public init(
+        episodeKey: String,
+        state: DownloadState,
+        localFile: String? = nil,
+        bytes: Int64? = nil,
+        origin: DownloadOrigin,
+        finishedAt: Date? = nil,
+        unwantedSince: Date? = nil,
+        requestedAt: Date? = nil,
+        attempts: Int = 0,
+        failedAt: Date? = nil
+    ) {
+        self.episodeKey = episodeKey
+        self.state = state
+        self.localFile = localFile
+        self.bytes = bytes
+        self.origin = origin
+        self.finishedAt = finishedAt
+        self.unwantedSince = unwantedSince
+        self.requestedAt = requestedAt
+        self.attempts = attempts
+        self.failedAt = failedAt
+    }
 }
