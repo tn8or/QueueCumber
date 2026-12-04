@@ -14,24 +14,13 @@ Sync uses `CKSyncEngine` against the user's **private** database in the containe
 ## One-time setup
 
 1. **App ID.** *Certificates, Identifiers & Profiles › Identifiers › dk.queuecumber.app*: iCloud enabled with CloudKit, and the container `iCloud.dk.queuecumber.app` assigned.
-2. **Schema in Development.** TestFlight and App Store builds use the **Production** environment, where CloudKit doesn't create record types on its own. Load the schema into Development first, on a Mac with Xcode:
-   1. In the [CloudKit Console](https://icloud.developer.apple.com/), open *Settings › Tokens* (top right) and create a **management token**.
-   2. Save it for `cktool`:
-      ```sh
-      xcrun cktool save-token --type management
-      ```
-   3. Import the schema from the repository root:
-      ```sh
-      xcrun cktool import-schema \
-        --team-id 4Q57LAWR77 \
-        --container-id iCloud.dk.queuecumber.app \
-        --environment development \
-        --file cloudkit/schema.ckdb
-      ```
+2. **Schema in Development.** TestFlight and App Store builds use the **Production** environment, where CloudKit doesn't create record types on its own. In the [CloudKit Console](https://icloud.developer.apple.com/), open the container's **Development** environment, choose *Import Schema…* and pick `cloudkit/schema.ckdb`. Check that the four record types show up under *Record Types*.
+
+   The same can be done from a Mac with `xcrun cktool import-schema --team-id 4Q57LAWR77 --container-id iCloud.dk.queuecumber.app --environment development --file cloudkit/schema.ckdb`, after saving a management token (*Settings › Tokens & Keys*) with `xcrun cktool save-token --type management`.
 3. **Deploy to Production.** In the CloudKit Console, open the container and choose *Deploy Schema Changes…*, check the four record types and deploy.
 
 ## When the schema changes
 
-Add fields or record types in `cloudkit/schema.ckdb` together with the code, import it to Development as above and deploy before the TestFlight build that needs it. Production never loses fields or record types, so only ever add.
+Add fields or record types in `cloudkit/schema.ckdb` together with the code, import it into Development as above and deploy before the TestFlight build that needs it. Production never loses fields or record types, so only ever add.
 
 Until a record type is in Production, the app keeps that kind of change on the device and shows the error under *Settings › iCloud*. Nothing is lost: it's sent at the next launch after the schema is deployed.
