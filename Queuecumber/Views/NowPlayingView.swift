@@ -37,16 +37,16 @@ struct NowPlayingView: View {
                     ProgressSection()
 
                     HStack(spacing: 40) {
-                        Button { model.skipBack() } label: { Image(systemName: "gobackward.15") }
-                            .accessibilityLabel("Back 15 seconds")
+                        Button { model.skipBack() } label: { Image(systemName: "gobackward.\(Int(model.playbackSettings.skipBack))") }
+                            .accessibilityLabel("Back \(Int(model.playbackSettings.skipBack)) seconds")
                         Button { model.togglePlayPause() } label: {
                             Image(systemName: model.playback.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                                 .font(.system(size: 64))
                         }
                         .accessibilityLabel(model.playback.isPlaying ? "Pause" : "Play")
                         .accessibilityIdentifier("nowPlaying.playPause")
-                        Button { model.skipForward() } label: { Image(systemName: "goforward.30") }
-                            .accessibilityLabel("Forward 30 seconds")
+                        Button { model.skipForward() } label: { Image(systemName: "goforward.\(Int(model.playbackSettings.skipForward))") }
+                            .accessibilityLabel("Forward \(Int(model.playbackSettings.skipForward)) seconds")
                             .accessibilityIdentifier("nowPlaying.skipForward")
                     }
                     .font(.title)

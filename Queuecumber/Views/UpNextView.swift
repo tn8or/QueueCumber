@@ -67,13 +67,19 @@ struct EpisodeRow: View {
     let show: String
     let artwork: URL?
     var isCurrent = false
+    var download: DownloadState?
+    var played = false
 
     var body: some View {
         HStack(spacing: 12) {
             ArtworkView(url: artwork, cornerRadius: 6)
                 .frame(width: 56, height: 56)
             details
+            if let download {
+                DownloadBadge(state: download)
+            }
         }
+        .opacity(played ? 0.5 : 1)
         .padding(.vertical, 2)
         // The whole row is tappable, not just the text.
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,5 +107,29 @@ struct EpisodeRow: View {
             .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A small icon for an episode's download state.
+struct DownloadBadge: View {
+    let state: DownloadState
+
+    var body: some View {
+        switch state {
+        case .done:
+            Image(systemName: "arrow.down.circle.fill")
+                .foregroundStyle(.tint)
+                .accessibilityLabel("Downloaded")
+        case .queued, .downloading:
+            ProgressView()
+                .controlSize(.small)
+                .accessibilityLabel("Downloading")
+        case .failed:
+            Image(systemName: "exclamationmark.circle")
+                .foregroundStyle(.orange)
+                .accessibilityLabel("Download failed")
+        case .expired:
+            EmptyView()
+        }
     }
 }

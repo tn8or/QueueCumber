@@ -10,8 +10,9 @@ import Storage
 /// to delete, and hands transfers to a background `URLSession`, so they
 /// carry on while the app is suspended or closed.
 ///
-/// Automatic downloads wait for Wi-Fi (no cellular, no Low Data Mode);
-/// ones you start by hand use any connection.
+/// With "Wi-Fi only" on (the default), automatic downloads wait for Wi-Fi
+/// (no cellular, no Low Data Mode); ones you start by hand use any
+/// connection.
 final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let sessionIdentifier = "dk.queuecumber.downloads"
 
@@ -65,26 +66,40 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
                 try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
             }
         }
-        await reconcile()
+        await reconcile(wifiOnly: settings.wifiOnly)
     }
 
-    private func reconcile() async {
+    /// Deletes a downloaded file by name.
+    func deleteFile(_ name: String) {
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+    }
+
+    private func reconcile(wifiOnly: Bool) async {
+        guard let records = try? library.downloads() else { return }
+        let byKey = Dictionary(records.map { ($0.episodeKey, $0) }, uniquingKeysWith: { first, _ in first })
+
         var running: [String: URLSessionTask] = [:]
         for task in await session.allTasks where task.state == .running || task.state == .suspended {
-            if let key = task.taskDescription { running[key] = task }
+            guard let parsed = Self.parse(task.taskDescription) else { continue }
+            if let record = byKey[parsed.key], let started = parsed.anyNetwork,
+               Self.needsRestart(startedOnAnyNetwork: started,
+                                 nowAnyNetwork: Self.anyNetwork(record, wifiOnly: wifiOnly),
+                                 bytesReceived: task.countOfBytesReceived) {
+                task.cancel()
+                continue
+            }
+            running[parsed.key] = task
         }
-        guard let records = try? library.downloads() else { return }
         let actions = DownloadReconciler.reconcile(records: records, running: Set(running.keys))
         for key in actions.cancel {
             running[key]?.cancel()
         }
-        let byKey = Dictionary(records.map { ($0.episodeKey, $0) }, uniquingKeysWith: { first, _ in first })
         for key in actions.start {
-            if let record = byKey[key] { start(record) }
+            if let record = byKey[key] { start(record, wifiOnly: wifiOnly) }
         }
     }
 
-    private func start(_ record: DownloadRecord) {
+    private func start(_ record: DownloadRecord, wifiOnly: Bool) {
         guard let episode = try? library.episode(record.episodeKey),
               let url = Self.secure(episode.enclosureURL)
         else {
@@ -93,18 +108,47 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
         }
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let anyNetwork = record.origin == .manual
+        let anyNetwork = Self.anyNetwork(record, wifiOnly: wifiOnly)
         request.allowsExpensiveNetworkAccess = anyNetwork
         request.allowsConstrainedNetworkAccess = anyNetwork
         request.allowsCellularAccess = anyNetwork
 
         let task = session.downloadTask(with: request)
-        task.taskDescription = record.episodeKey
+        task.taskDescription = Self.describe(record.episodeKey, anyNetwork: anyNetwork)
         if let length = episode.enclosureLength, length > 0 {
             task.countOfBytesClientExpectsToReceive = length
         }
         task.resume()
         try? library.markDownloading(record.episodeKey)
+    }
+
+    /// Manual downloads use any connection; automatic ones follow "Wi-Fi only".
+    static func anyNetwork(_ record: DownloadRecord, wifiOnly: Bool) -> Bool {
+        record.origin == .manual || !wifiOnly
+    }
+
+    /// A transfer remembers its episode and the network rule it started with.
+    static func describe(_ episodeKey: String, anyNetwork: Bool) -> String {
+        "\(episodeKey)\n\(anyNetwork ? "any" : "wifi")"
+    }
+
+    /// Whether a transfer must start over after the Wi-Fi setting changed.
+    /// Stricter: yes, so it stops using mobile data. Looser: only while it's
+    /// still waiting (nothing received), so progress on Wi-Fi isn't thrown away.
+    static func needsRestart(startedOnAnyNetwork: Bool, nowAnyNetwork: Bool, bytesReceived: Int64) -> Bool {
+        if startedOnAnyNetwork && !nowAnyNetwork { return true }
+        if !startedOnAnyNetwork && nowAnyNetwork { return bytesReceived == 0 }
+        return false
+    }
+
+    /// The episode key and, when recorded, the network rule of a transfer.
+    static func parse(_ description: String?) -> (key: String, anyNetwork: Bool?)? {
+        guard let description, !description.isEmpty else { return nil }
+        guard let split = description.lastIndex(of: "\n") else {
+            // Started before the rule was recorded: leave it as it is.
+            return (description, nil)
+        }
+        return (String(description[..<split]), description[description.index(after: split)...] == "any")
     }
 
     /// Episode files are fetched over https only; http is tried as https.
@@ -123,7 +167,7 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
     // MARK: URLSessionDownloadDelegate
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
-        guard let key = downloadTask.taskDescription else { return }
+        guard let key = Self.parse(downloadTask.taskDescription)?.key else { return }
         let now = Date()
         guard let http = downloadTask.response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               let episode = try? library.episode(key)
@@ -153,7 +197,7 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-        guard let error, let key = task.taskDescription else { return }
+        guard let error, let key = Self.parse(task.taskDescription)?.key else { return }
         // Cancelled because the rules removed it; its record is already gone.
         if (error as? URLError)?.code == .cancelled { return }
         try? library.failDownload(key, at: Date())

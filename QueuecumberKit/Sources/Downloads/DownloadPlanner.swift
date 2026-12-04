@@ -6,7 +6,7 @@ import Foundation
 import Storage
 
 /// The download settings from ARCHITECTURE.md, with their defaults.
-public struct DownloadSettings: Equatable, Sendable {
+public struct DownloadSettings: Codable, Equatable, Sendable {
     /// Keep the top of the queue downloaded.
     public var autoDownload: Bool
     /// How much of the queue to keep downloaded.
@@ -15,12 +15,22 @@ public struct DownloadSettings: Equatable, Sendable {
     public var capBytes: Int64
     /// "Keep manual downloads for X days": nil when the switch is off.
     public var keepManualDays: Int?
+    /// Automatic downloads wait for Wi-Fi (no cellular, no Low Data Mode).
+    /// Downloads started by hand use any connection.
+    public var wifiOnly: Bool
 
-    public init(autoDownload: Bool = true, queueDepth: Int = 5, capBytes: Int64 = 5_000_000_000, keepManualDays: Int? = nil) {
+    public init(
+        autoDownload: Bool = true,
+        queueDepth: Int = 5,
+        capBytes: Int64 = 5_000_000_000,
+        keepManualDays: Int? = nil,
+        wifiOnly: Bool = true
+    ) {
         self.autoDownload = autoDownload
         self.queueDepth = queueDepth
         self.capBytes = capBytes
         self.keepManualDays = keepManualDays
+        self.wifiOnly = wifiOnly
     }
 }
 

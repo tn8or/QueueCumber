@@ -76,4 +76,11 @@ struct DownloadExecutionTests {
         #expect(try !library.finishDownload(keys[2], file: "c.mp3", bytes: 1000, at: now))
         #expect(try library.download(keys[2]) == nil)
     }
+
+    @Test func settingsSurviveBeingSaved() throws {
+        let settings = DownloadSettings(autoDownload: false, capBytes: 2_000_000_000, keepManualDays: 7, wifiOnly: false)
+        let decoded = try JSONDecoder().decode(DownloadSettings.self, from: JSONEncoder().encode(settings))
+        #expect(decoded == settings)
+        #expect(DownloadSettings().wifiOnly)
+    }
 }

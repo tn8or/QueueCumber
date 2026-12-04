@@ -120,10 +120,12 @@ Serial shows (`itunes:type` serial) aren't handled yet; that needs the parser to
 ## Downloads (POD-3 decisions)
 
 - Background `URLSession` for downloads. Wi-Fi only maps to `allowsCellularAccess` / `allowsExpensiveNetworkAccess`.
-  - Until there's a setting: **automatic downloads wait for Wi-Fi** (no cellular, no Low Data Mode); downloads you start by hand use any connection.
+  - **"Only on Wi-Fi"** (on by default): automatic downloads wait for Wi-Fi (no cellular, no Low Data Mode). With it off, or for downloads you start by hand, any connection is used. Changing it restarts waiting transfers under the new rule.
   - The app runs the rules on launch, after a refresh and whenever the queue changes, then lines the running transfers up with the records (`DownloadReconciler`): every queued record without a transfer is started (also ones left over when the app was closed), and every transfer whose record the rules removed is cancelled.
   - Background app refresh (`BGAppRefreshTask`, asked for about hourly; iOS decides when) checks the feeds and starts new downloads while the app isn't open.
   - Files live in Application Support, excluded from backups, and a downloaded episode plays from its file.
+  - **Deleting a download by hand** keeps its record as *expired* (like the "keep for X days" rule), so it isn't downloaded straight back while it's still near the top of the queue. Downloading it again by hand starts over.
+- **Settings** (playback and downloads) are stored on the device only, in `UserDefaults`, and are not synced.
 - Auto-download (on by default) keeps the top **5** queue entries downloaded. Per-show `always` / `never` override this.
 - **5 GB** cap. When full, fewer episodes are downloaded; nothing in the top 5 is deleted to make room.
 - An auto-downloaded episode is removed **24 h after it stops being wanted**:

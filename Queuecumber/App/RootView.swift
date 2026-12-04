@@ -4,7 +4,7 @@
 
 import SwiftUI
 
-/// The app's top-level tabs. Placeholder screens until the real views land.
+/// The app's top-level tabs.
 enum RootTab: String, CaseIterable, Identifiable {
     case upNext
     case latest
@@ -40,13 +40,10 @@ struct RootView: View {
                         switch tab {
                         case .upNext:
                             UpNextView()
-                        case .latest, .library:
-                            ContentUnavailableView(
-                                tab.title,
-                                systemImage: tab.systemImage,
-                                description: Text("Coming soon.")
-                            )
-                            .navigationTitle(tab.title)
+                        case .latest:
+                            LatestView()
+                        case .library:
+                            LibraryView()
                         }
                     }
                 }

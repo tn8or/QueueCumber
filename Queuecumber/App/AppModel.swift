@@ -30,6 +30,26 @@ final class AppModel {
     var problem: String?
     /// What the last play request did; shown to UI tests only.
     private(set) var debugStatus = ""
+    /// Bumped whenever the library changes (refresh, queue, downloads), so
+    /// screens that read from it redraw. See `AppModel+Library.swift`.
+    var revision = 0
+
+    /// Playback settings, saved on this device.
+    var playbackSettings: PlaybackSettings {
+        didSet {
+            playback.settings = playbackSettings
+            Self.save(playbackSettings, as: Self.playbackSettingsKey)
+            nowPlaying?.applySettings()
+        }
+    }
+
+    /// Download settings, saved on this device.
+    var downloadSettings: DownloadSettings {
+        didSet {
+            Self.save(downloadSettings, as: Self.downloadSettingsKey)
+            runDownloads()
+        }
+    }
 
     @ObservationIgnored private var showTitles: [String: String] = [:]
     @ObservationIgnored private var showArtwork: [String: URL?] = [:]
@@ -45,11 +65,14 @@ final class AppModel {
         let engine = AVPlayerEngine()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         let downloads = downloadsEnabled ? DownloadExecutor(library: library, appVersion: version) : nil
+        let playbackSettings = Self.load(PlaybackSettings.self, from: Self.playbackSettingsKey) ?? PlaybackSettings()
+        self.playbackSettings = playbackSettings
+        self.downloadSettings = Self.load(DownloadSettings.self, from: Self.downloadSettingsKey) ?? DownloadSettings()
         self.library = library
         self.engine = engine
         self.downloads = downloads
         // A downloaded episode plays from its file; otherwise it streams.
-        self.playback = PlaybackController(library: library, engine: engine, mediaURL: { episode in
+        self.playback = PlaybackController(library: library, engine: engine, settings: playbackSettings, mediaURL: { episode in
             downloads?.localFile(for: episode.key) ?? episode.enclosureURL
         })
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
@@ -66,6 +89,9 @@ final class AppModel {
             onEnded: { [weak self] shouldResume in if shouldResume { self?.resume() } }
         )
         playback.onQueueChange = { [weak self] in self?.afterPlaybackChange() }
+        downloads?.onChange = { [weak self] in
+            Task { @MainActor in self?.revision += 1 }
+        }
         reloadQueue()
         startTicking()
         runDownloads()
@@ -105,6 +131,7 @@ final class AppModel {
     }
 
     func reloadQueue() {
+        revision += 1
         let entries = (try? library.queue()) ?? []
         queue = entries.compactMap { try? library.episode($0.episodeKey) }
     }
@@ -146,6 +173,13 @@ final class AppModel {
         runDownloads()
     }
 
+    /// Re-ranks the queue now (after an unsubscribe, say) instead of at the
+    /// next refresh.
+    func rebuildQueue() {
+        try? maintainer.rebuild(library: library)
+        reloadQueue()
+    }
+
     // MARK: Downloads
 
     /// Applies the download rules to the current queue. Runs one at a time,
@@ -154,10 +188,11 @@ final class AppModel {
     func runDownloads() -> Task<Void, Never>? {
         guard let downloads else { return nil }
         let queue = self.queue.map(\.key)
+        let settings = downloadSettings
         let previous = downloadRun
         let run = Task {
             await previous?.value
-            await downloads.run(queue: queue)
+            await downloads.run(queue: queue, settings: settings)
         }
         downloadRun = run
         return run

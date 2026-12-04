@@ -61,6 +61,14 @@ final class NowPlayingCenter {
         }
     }
 
+    /// Picks up changed skip intervals.
+    func applySettings() {
+        guard let settings = model?.playback.settings else { return }
+        let commands = MPRemoteCommandCenter.shared()
+        commands.skipForwardCommand.preferredIntervals = [NSNumber(value: settings.skipForward)]
+        commands.skipBackwardCommand.preferredIntervals = [NSNumber(value: settings.skipBack)]
+    }
+
     /// Refreshes what the lock screen shows.
     func update() {
         guard let model, let episode = model.playback.current else {
