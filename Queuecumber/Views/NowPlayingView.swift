@@ -138,7 +138,7 @@ private struct ProgressSection: View {
                 HStack {
                     Text(Duration.seconds(elapsed), format: .time(pattern: .hourMinuteSecond))
                     Spacer()
-                    Text("-") + Text(Duration.seconds(max(0, duration - elapsed)), format: .time(pattern: .hourMinuteSecond))
+                    Text("-\(Duration.seconds(max(0, duration - elapsed)).formatted(.time(pattern: .hourMinuteSecond)))")
                 }
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
