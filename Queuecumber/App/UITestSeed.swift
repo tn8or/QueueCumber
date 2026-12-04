@@ -48,7 +48,11 @@ enum UITestSeed {
         try! QueueMaintainer().rebuild(library: library, now: now)
         let artworkCache = FileManager.default.temporaryDirectory
             .appendingPathComponent("uitest-artwork-\(UUID().uuidString)", isDirectory: true)
-        return AppModel(library: library, artwork: ArtworkStore(directory: artworkCache, source: BundledArtwork()))
+        return AppModel(
+            library: library,
+            artwork: ArtworkStore(directory: artworkCache, source: BundledArtwork()),
+            downloadsEnabled: false
+        )
     }
 }
 

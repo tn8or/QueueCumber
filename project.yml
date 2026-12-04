@@ -44,6 +44,8 @@ targets:
         product: Playback
       - package: QueuecumberKit
         product: Artwork
+      - package: QueuecumberKit
+        product: Downloads
     info:
       path: Queuecumber/Info.plist
       properties:
@@ -53,6 +55,9 @@ targets:
         UILaunchScreen: {}
         UIBackgroundModes:
           - audio
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - dk.queuecumber.refresh
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
