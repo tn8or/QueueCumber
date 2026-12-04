@@ -14,7 +14,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     # Apple Developer Team ID for the official builds (public: it's in every
     # signed app). Forks: replace with your own, see docs/developers.md.
