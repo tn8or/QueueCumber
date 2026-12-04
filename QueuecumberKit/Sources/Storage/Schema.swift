@@ -83,6 +83,18 @@ enum Schema {
             }
         }
 
+        migrator.registerMigration("v2-download-attempts") { db in
+            try db.alter(table: "download") { t in
+                // When the download was asked for, so an episode played
+                // before it was downloaded again isn't removed straight away.
+                t.add(column: "requestedAt", .datetime)
+                // Failed attempts so far and when the last one failed, so
+                // retries back off.
+                t.add(column: "attempts", .integer).notNull().defaults(to: 0)
+                t.add(column: "failedAt", .datetime)
+            }
+        }
+
         return migrator
     }
 }
