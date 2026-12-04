@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "Feeds", targets: ["Feeds"]),
         .library(name: "Storage", targets: ["Storage"]),
         .library(name: "Downloads", targets: ["Downloads"]),
+        .library(name: "Refresh", targets: ["Refresh"]),
     ],
     dependencies: [
         // The only third-party dependency (MIT). See docs/ARCHITECTURE.md.
@@ -27,6 +28,10 @@ let package = Package(
             name: "Downloads",
             dependencies: ["Storage"]
         ),
+        .target(
+            name: "Refresh",
+            dependencies: ["Feeds", "Storage"]
+        ),
         .testTarget(
             name: "FeedsTests",
             dependencies: ["Feeds"],
@@ -39,6 +44,10 @@ let package = Package(
         .testTarget(
             name: "DownloadsTests",
             dependencies: ["Downloads", "Storage", "Feeds"]
+        ),
+        .testTarget(
+            name: "RefreshTests",
+            dependencies: ["Refresh", "Storage", "Feeds"]
         ),
     ]
 )

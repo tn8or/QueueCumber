@@ -136,16 +136,21 @@ public final class Library: Sendable {
 
     /// Records a failed refresh. Insecure-only and broken feeds keep their
     /// episodes; the UI explains the status.
+    ///
+    /// A network error (offline, cancelled, timed out) says nothing about the
+    /// feed, so it changes nothing: neither the status nor `lastRefreshAt`,
+    /// and the show is tried again on the next refresh.
     public func recordFailure(_ error: FeedFetchError, for key: String, now: Date = Date()) throws {
-        let status: FeedStatus? = switch error {
-        case .insecureOnly: .insecureOnly
-        case .httpStatus, .parse: .broken
-        case .network: nil // transient; keep the previous status
+        let status: FeedStatus
+        switch error {
+        case .insecureOnly: status = .insecureOnly
+        case .httpStatus, .parse: status = .broken
+        case .network: return
         }
         try db.write { db in
             guard var podcast = try Podcast.fetchOne(db, key: key) else { return }
             podcast.lastRefreshAt = now
-            if let status { podcast.status = status }
+            podcast.status = status
             try podcast.update(db)
         }
     }
