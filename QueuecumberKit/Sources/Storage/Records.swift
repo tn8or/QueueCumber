@@ -223,6 +223,8 @@ public struct PlayState: Codable, Equatable, Sendable, FetchableRecord, Persista
 /// What the user did with an episode; the queue ranking learns from these.
 public enum ListeningEventKind: String, Codable, Sendable, DatabaseValueConvertible {
     case started, finished, skipped, abandoned, removedFromQueue, movedUp, movedDown
+    /// "Skip this episode": out of the queue, but not held against the show.
+    case dismissed
 }
 
 /// One entry in the append-only listening history.

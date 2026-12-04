@@ -53,7 +53,18 @@ struct QueueRankerTests {
         #expect(queue.first?.reason == .favouriteShow)
     }
 
-    @Test func oldHistoryFades() {
+    @Test func skippingOneEpisodeLeavesItOutWithoutHurtingTheShow() {
+        let history = (0..<5).map { signal(.dismissed, show: "a", episode: "a\($0)") }
+        let queue = ranker.rank(
+            candidates: [episode("a0", show: "a", daysOld: 1), episode("a9", show: "a", daysOld: 1)],
+            history: history,
+            now: now
+        )
+        #expect(keys(queue) == ["a9"])
+        #expect(ranker.showAffinity(history, now: now)["a"] == nil)
+    }
+
+        @Test func oldHistoryFades() {
         let fresh = ranker.showAffinity([signal(.finished, show: "a", daysAgo: 1)], now: now)["a"] ?? 0
         let stale = ranker.showAffinity([signal(.finished, show: "a", daysAgo: 120)], now: now)["a"] ?? 0
         #expect(stale < fresh / 3)

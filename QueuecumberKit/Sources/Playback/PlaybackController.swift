@@ -194,13 +194,16 @@ public final class PlaybackController {
     }
 
     /// Leaves the current episode for the next one in the queue. An
-    /// unfinished episode counts as skipped and leaves the queue.
-    public func skipToNextEpisode() throws {
+    /// unfinished episode leaves the queue and counts as skipped, which
+    /// lowers the show's ranking, unless `holdAgainstShow` is false
+    /// ("Skip this episode").
+    public func skipToNextEpisode(holdAgainstShow: Bool = true) throws {
         guard let episode = current else { return try playQueue() }
         if !completedThisPlay, try library.playState(episode.key)?.completedAt == nil {
             try saveCurrentPosition()
             try library.record(ListeningEvent(
-                episodeKey: episode.key, podcastKey: episode.podcastKey, kind: .skipped, at: clock(),
+                episodeKey: episode.key, podcastKey: episode.podcastKey,
+                kind: holdAgainstShow ? .skipped : .dismissed, at: clock(),
                 position: engine.currentTime
             ))
         }
