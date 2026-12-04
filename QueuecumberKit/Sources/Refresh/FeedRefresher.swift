@@ -34,16 +34,21 @@ public struct RefreshSchedule: Equatable, Sendable {
     /// Whether `podcast` should be fetched now. `newestEpisode` is the
     /// publish date of its newest known episode.
     public func isDue(_ podcast: Podcast, newestEpisode: Date?, now: Date) -> Bool {
+        // A broken or insecure-only feed waits `failedInterval` after its last
+        // attempt of any kind, so network errors don't make it retry sooner.
+        if podcast.status != .ok {
+            let attempts = [podcast.lastRefreshAt, podcast.lastNetworkFailureAt].compactMap { $0 }
+            guard let latest = attempts.max() else { return true }
+            return now.timeIntervalSince(latest) >= failedInterval
+        }
         // A host that couldn't be reached is tried again after
-        // `minimumInterval`, whatever the other rules say: an offline app
-        // open doesn't cost a quiet show a whole day, and a dead host isn't
-        // retried on every refresh.
+        // `minimumInterval`: an offline app open doesn't cost a quiet show a
+        // whole day, and a dead host isn't retried on every refresh.
         if let failed = podcast.lastNetworkFailureAt {
             return now.timeIntervalSince(failed) >= minimumInterval
         }
         guard let last = podcast.lastRefreshAt else { return true }
         let elapsed = now.timeIntervalSince(last)
-        if podcast.status != .ok { return elapsed >= failedInterval }
         if let newestEpisode, now.timeIntervalSince(newestEpisode) > quietAfter {
             return elapsed >= quietInterval
         }

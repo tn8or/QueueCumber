@@ -233,6 +233,14 @@ struct RefreshScheduleTests {
         #expect(schedule.isDue(failing, newestEpisode: now.addingTimeInterval(-90 * 86_400), now: now))
     }
 
+    @Test func networkFailureDoesNotShortenTheBrokenFeedWait() throws {
+        var broken = try podcast(lastRefresh: 7 * 3600, status: .broken)
+        broken.lastNetworkFailureAt = now.addingTimeInterval(-20 * 60)
+        #expect(!schedule.isDue(broken, newestEpisode: nil, now: now))
+        broken.lastNetworkFailureAt = now.addingTimeInterval(-7 * 3600)
+        #expect(schedule.isDue(broken, newestEpisode: nil, now: now))
+    }
+
     @Test func failedFeedRetriesEverySixHours() throws {
         #expect(!schedule.isDue(try podcast(lastRefresh: 3600, status: .broken), newestEpisode: nil, now: now))
         #expect(schedule.isDue(try podcast(lastRefresh: 7 * 3600, status: .insecureOnly), newestEpisode: nil, now: now))
