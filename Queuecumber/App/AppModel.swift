@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import Artwork
+import Downloads
 import Feeds
 import Foundation
 import Observation
@@ -18,6 +19,8 @@ final class AppModel {
     let playback: PlaybackController
     let engine: AVPlayerEngine
     let artwork: ArtworkStore
+    /// Nil in UI tests, whose episodes are local files.
+    let downloads: DownloadExecutor?
 
     /// The queue, as episodes, in order.
     private(set) var queue: [Episode] = []
@@ -35,14 +38,20 @@ final class AppModel {
     @ObservationIgnored private var nowPlaying: NowPlayingCenter?
     @ObservationIgnored private var interruptionObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored private var downloadRun: Task<Void, Never>?
 
-    init(library: Library? = nil, artwork: ArtworkStore? = nil) {
+    init(library: Library? = nil, artwork: ArtworkStore? = nil, downloadsEnabled: Bool = true) {
         let library = library ?? Self.openLibrary()
         let engine = AVPlayerEngine()
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let downloads = downloadsEnabled ? DownloadExecutor(library: library, appVersion: version) : nil
         self.library = library
         self.engine = engine
-        self.playback = PlaybackController(library: library, engine: engine)
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        self.downloads = downloads
+        // A downloaded episode plays from its file; otherwise it streams.
+        self.playback = PlaybackController(library: library, engine: engine, mediaURL: { episode in
+            downloads?.localFile(for: episode.key) ?? episode.enclosureURL
+        })
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         self.artwork = artwork ?? ArtworkStore(
             directory: caches.appendingPathComponent("Artwork", isDirectory: true),
@@ -59,6 +68,7 @@ final class AppModel {
         playback.onQueueChange = { [weak self] in self?.afterPlaybackChange() }
         reloadQueue()
         startTicking()
+        runDownloads()
     }
 
     /// The library database in Application Support, or an empty in-memory
@@ -133,6 +143,31 @@ final class AppModel {
         showTitles = [:]
         showArtwork = [:]
         reloadQueue()
+        runDownloads()
+    }
+
+    // MARK: Downloads
+
+    /// Applies the download rules to the current queue. Runs one at a time,
+    /// in order, so two runs never start the same transfer.
+    @discardableResult
+    func runDownloads() -> Task<Void, Never>? {
+        guard let downloads else { return nil }
+        let queue = self.queue.map(\.key)
+        let previous = downloadRun
+        let run = Task {
+            await previous?.value
+            await downloads.run(queue: queue)
+        }
+        downloadRun = run
+        return run
+    }
+
+    /// Background app refresh: check the feeds and fetch what's new.
+    func backgroundRefresh() async {
+        // refresh() starts a download run when it's done; wait for it.
+        await refresh()
+        await downloadRun?.value
     }
 
     private static func describe(_ error: FeedFetchError) -> String {
@@ -155,6 +190,7 @@ final class AppModel {
         }
         try? library.removeFromQueue(episodeKey)
         reloadQueue()
+        runDownloads()
     }
 
     // MARK: Playback
@@ -228,6 +264,7 @@ final class AppModel {
     private func afterPlaybackChange() {
         reloadQueue()
         nowPlaying?.update()
+        runDownloads()
     }
 
     /// Every 5 seconds: save the position, check for "played", run the sleep
