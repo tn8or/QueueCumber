@@ -34,6 +34,10 @@ final class AppModel {
     /// screens that read from it redraw. See `AppModel+Library.swift`.
     var revision = 0
 
+    /// The model the app runs on, for the CarPlay scene, which SwiftUI's
+    /// environment doesn't reach.
+    static weak var current: AppModel?
+
     /// Playback settings, saved on this device.
     var playbackSettings: PlaybackSettings {
         didSet {
@@ -92,6 +96,7 @@ final class AppModel {
         downloads?.onChange = { [weak self] in
             Task { @MainActor in self?.revision += 1 }
         }
+        Self.current = self
         reloadQueue()
         startTicking()
         runDownloads()

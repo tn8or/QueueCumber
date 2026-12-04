@@ -73,9 +73,7 @@ jobs:
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
           # Archived unsigned: no development certificate or profile is
           # needed on this Mac. The export below signs it for the App Store
-          # with cloud signing. (The app has no entitlements file yet; when
-          # it gets one, they must be put back before export, as an unsigned
-          # archive carries none.)
+          # with cloud signing.
           xcodebuild archive \
             -project Queuecumber.xcodeproj \
             -scheme Queuecumber \
@@ -85,13 +83,45 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
-      - name: Upload to TestFlight
+      - name: Put the entitlements back
+        # An unsigned archive carries no entitlements (CarPlay audio, later
+        # iCloud). Sign it ad hoc with them, so the export keeps them.
+        run: |
+          APP="$RUNNER_TEMP/Queuecumber.xcarchive/Products/Applications/Queuecumber.app"
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
+              -exec codesign --force --sign - {} \;
+          fi
+          codesign --force --sign - --entitlements Queuecumber/Queuecumber.entitlements "$APP"
+          codesign -d --entitlements - "$APP"
+
+      - name: Sign and check
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           # Exporting may create or fetch a signing identity too, so it gets
           # the same keychain, restored straight after.
+          ci/signing-keychain.sh use
+          trap 'ci/signing-keychain.sh restore' EXIT
+          # First a local export, to check what will be uploaded.
+          cp ci/ExportOptions.plist "$RUNNER_TEMP/ExportLocal.plist"
+          plutil -replace destination -string export "$RUNNER_TEMP/ExportLocal.plist"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Queuecumber.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportLocal.plist" \
+            -exportPath "$RUNNER_TEMP/check" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ci/check-entitlements.sh "$RUNNER_TEMP/check"/*.ipa Queuecumber/Queuecumber.entitlements
+
+      - name: Upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
           ci/signing-keychain.sh use
           trap 'ci/signing-keychain.sh restore' EXIT
           xcodebuild -exportArchive \
@@ -117,6 +147,6 @@ jobs:
       - name: Clean up
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/Queuecumber.xcarchive" "$RUNNER_TEMP/export"
+          rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/Queuecumber.xcarchive" "$RUNNER_TEMP/export" "$RUNNER_TEMP/check"
           # In case the upload step was cancelled before its own restore.
           ci/signing-keychain.sh restore
