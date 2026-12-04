@@ -38,22 +38,49 @@ public final class ArtworkFetcher: ArtworkSource {
     public func data(for url: URL, limit: Int) async throws -> Data {
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        // Streamed, so an oversized (or endless) image is cut off at the
-        // limit instead of being held in memory whole.
-        let (bytes, response) = try await session.bytes(for: request)
+        // Downloaded to a file rather than into memory, and cancelled as
+        // soon as it passes the limit, so an oversized (or endless) image
+        // costs neither memory nor much data.
+        let guardrail = SizeLimit(limit: Int64(limit))
+        let (file, response): (URL, URLResponse)
+        do {
+            (file, response) = try await session.download(for: request, delegate: guardrail)
+        } catch {
+            if guardrail.exceeded { throw ArtworkError.tooLarge }
+            throw error
+        }
+        defer { try? FileManager.default.removeItem(at: file) }
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               http.url?.scheme == "https"
         else { throw ArtworkError.badResponse }
-        if http.expectedContentLength > Int64(limit) { throw ArtworkError.tooLarge }
-
-        var data = Data()
-        data.reserveCapacity(Int(max(0, min(http.expectedContentLength, Int64(limit)))))
-        for try await byte in bytes {
-            data.append(byte)
-            if data.count > limit { throw ArtworkError.tooLarge }
-        }
+        let data = try Data(contentsOf: file)
+        guard data.count <= limit else { throw ArtworkError.tooLarge }
         return data
     }
+}
+
+/// Cancels a download once it passes `limit` bytes, or as soon as the
+/// server announces a larger size.
+private final class SizeLimit: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    let limit: Int64
+    private let lock = NSLock()
+    private var tripped = false
+
+    init(limit: Int64) { self.limit = limit }
+
+    var exceeded: Bool { lock.withLock { tripped } }
+
+    func urlSession(
+        _ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+        totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64
+    ) {
+        if totalBytesWritten > limit || totalBytesExpectedToWrite > limit {
+            lock.withLock { tripped = true }
+            downloadTask.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
 }
 
 /// Downloads show and episode artwork once, scales it down and keeps it in
