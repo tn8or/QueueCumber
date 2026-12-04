@@ -33,7 +33,14 @@ Builds are marked **internal testing only**: they can go to the team's own teste
 
 Export compliance is answered in the app itself (`ITSAppUsesNonExemptEncryption = NO`: it only uses https), so builds don't stop at that question.
 
+## Signing on the Mac
+
+The runner is a background service, so it can't unlock the login keychain or answer its prompts. The workflow uses a keychain of its own (`ci/signing-keychain.sh`): `~/Library/Keychains/queuecumber-ci.keychain-db`. It is created on the first run, with a random password in `~/.queuecumber-ci/keychain-password` that only the runner's user can read.
+
+Xcode stores the certificates it creates in the default keychain. So while xcodebuild archives and exports, this keychain is made the default; the user's own default and search list are saved to `~/.queuecumber-ci/original-keychains` first and put back straight after. If a run is interrupted before that, the next run puts them back before doing anything else. To put them back by hand, run `ci/signing-keychain.sh restore`. To start over, delete the keychain and the `~/.queuecumber-ci` folder.
+
 ## If a run fails
+- **"User interaction is not allowed"**: a keychain needed a prompt. Check that the run's *Use the signing keychain* step succeeded. On the first run the archive is retried once, after codesign is allowed to use the new key.
 
 - **"No signing certificate" / "requires an Admin key"**: the key isn't Admin, or the secret is cut short. Re-create it as above.
 - **"Cloud signing permission error"**: in *Users and Access*, check the key's role is Admin and that it's a Team key, not an individual key.
