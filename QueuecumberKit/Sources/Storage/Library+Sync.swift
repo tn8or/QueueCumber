@@ -17,6 +17,20 @@ extension Library {
         }
     }
 
+    /// The change waiting to be sent for one record, if any.
+    public func pendingChange(_ type: SyncRecordType, _ recordID: String) throws -> SyncChange? {
+        try db.read { db in try Self.pending(db, type, recordID) }
+    }
+
+    /// Calls `onChange` after every transaction that queued or sent a
+    /// change, until the returned token is released. `onChange` runs on a
+    /// database queue: hand the work off rather than doing it there.
+    public func observeSyncChanges(_ onChange: @escaping @Sendable () -> Void) -> SyncObservation {
+        let observation = DatabaseRegionObservation(tracking: Table("syncChange"))
+        let cancellable = observation.start(in: db, onError: { _ in }, onChange: { _ in onChange() })
+        return SyncObservation(cancellable)
+    }
+
     /// What to send for a change: the record as it is now, or nil when it has
     /// been deleted here.
     public func payload(for change: SyncChange) throws -> SyncPayload? {
@@ -298,5 +312,18 @@ extension Library {
             }
         }
         return kept
+    }
+}
+
+/// Keeps an observation of pending changes running until released.
+public final class SyncObservation: @unchecked Sendable {
+    private let cancellable: AnyDatabaseCancellable
+
+    init(_ cancellable: AnyDatabaseCancellable) {
+        self.cancellable = cancellable
+    }
+
+    public func cancel() {
+        cancellable.cancel()
     }
 }

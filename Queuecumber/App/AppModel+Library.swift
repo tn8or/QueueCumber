@@ -119,6 +119,7 @@ extension AppModel {
 
     static let playbackSettingsKey = "playbackSettings"
     static let downloadSettingsKey = "downloadSettings"
+    static let syncSettingsKey = "syncSettings"
 
     static func load<T: Decodable>(_ type: T.Type, from key: String) -> T? {
         guard let data = UserDefaults.standard.data(forKey: key) else { return nil }
@@ -130,4 +131,12 @@ extension AppModel {
             UserDefaults.standard.set(data, forKey: key)
         }
     }
+}
+
+/// iCloud sync settings. Off until the user turns it on, as the privacy
+/// policy says.
+struct SyncSettings: Codable, Equatable {
+    var enabled = false
+    /// Share Up Next with the other devices that have this on.
+    var shareQueue = false
 }

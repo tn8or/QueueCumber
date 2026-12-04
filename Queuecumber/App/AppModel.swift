@@ -10,6 +10,7 @@ import Observation
 import Playback
 import Refresh
 import Storage
+import Sync
 
 /// The app's state: the library, the player and the queue on screen.
 @MainActor
@@ -55,6 +56,17 @@ final class AppModel {
         }
     }
 
+    /// iCloud sync settings, saved on this device.
+    var syncSettings: SyncSettings {
+        didSet { applySyncSettings(from: oldValue) }
+    }
+
+    /// Running while iCloud sync is on.
+    @ObservationIgnored private(set) var cloudSync: CloudSync?
+    /// Off in UI tests and previews, which have no iCloud entitlement.
+    @ObservationIgnored private let syncAllowed: Bool
+    @ObservationIgnored private var remoteChangeHandling: Task<Void, Never>?
+
     @ObservationIgnored private var showTitles: [String: String] = [:]
     @ObservationIgnored private var showArtwork: [String: URL?] = [:]
     @ObservationIgnored private let refresher: FeedRefresher
@@ -64,7 +76,7 @@ final class AppModel {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var downloadRun: Task<Void, Never>?
 
-    init(library: Library? = nil, artwork: ArtworkStore? = nil, downloadsEnabled: Bool = true) {
+    init(library: Library? = nil, artwork: ArtworkStore? = nil, downloadsEnabled: Bool = true, syncAllowed: Bool = true) {
         let library = library ?? Self.openLibrary()
         let engine = AVPlayerEngine()
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
@@ -72,6 +84,8 @@ final class AppModel {
         let playbackSettings = Self.load(PlaybackSettings.self, from: Self.playbackSettingsKey) ?? PlaybackSettings()
         self.playbackSettings = playbackSettings
         self.downloadSettings = Self.load(DownloadSettings.self, from: Self.downloadSettingsKey) ?? DownloadSettings()
+        self.syncSettings = Self.load(SyncSettings.self, from: Self.syncSettingsKey) ?? SyncSettings()
+        self.syncAllowed = syncAllowed
         self.library = library
         self.engine = engine
         self.downloads = downloads
@@ -100,6 +114,7 @@ final class AppModel {
         reloadQueue()
         startTicking()
         runDownloads()
+        startSyncIfWanted()
     }
 
     /// The library database in Application Support, or an empty in-memory
@@ -217,6 +232,79 @@ final class AppModel {
         reloadQueue()
     }
 
+    // MARK: iCloud sync
+
+    private func applySyncSettings(from old: SyncSettings) {
+        Self.save(syncSettings, as: Self.syncSettingsKey)
+        if syncSettings.enabled != old.enabled {
+            syncSettings.enabled ? startSyncIfWanted() : stopSync()
+        }
+        if syncSettings.shareQueue != old.shareQueue, let cloudSync {
+            let share = syncSettings.shareQueue
+            Task { await cloudSync.setShareQueue(share) }
+        }
+    }
+
+    private func startSyncIfWanted() {
+        guard syncAllowed, syncSettings.enabled, cloudSync == nil else { return }
+        let sync = CloudSync(
+            library: library,
+            shareQueue: syncSettings.shareQueue,
+            onRemoteChange: { [weak self] in
+                Task { @MainActor in self?.remoteChangesArrived() }
+            },
+            onStop: { [weak self] _ in
+                Task { @MainActor in self?.syncStoppedElsewhere() }
+            }
+        )
+        cloudSync = sync
+        sync.start()
+    }
+
+    private func stopSync() {
+        cloudSync?.stop()
+        cloudSync = nil
+    }
+
+    /// Checks iCloud now and sends what's waiting, as the app comes to the front.
+    func syncNow() async {
+        guard let cloudSync else { return }
+        await cloudSync.fetchChanges()
+        await cloudSync.sendChanges()
+    }
+
+    /// Deletes the app's data in iCloud and turns sync off on every device.
+    func removeICloudData() async {
+        do {
+            try await cloudSync?.removeICloudData()
+            cloudSync = nil
+            syncSettings.enabled = false
+        } catch {
+            problem = String(localized: "Couldn't remove the iCloud data. Check the connection and try again.")
+        }
+    }
+
+    /// Another device changed something: show it, fetch shows that are new
+    /// here and re-rank. Changes come in bursts, so wait a moment first.
+    private func remoteChangesArrived() {
+        guard remoteChangeHandling == nil else { return }
+        remoteChangeHandling = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self else { return }
+            self.remoteChangeHandling = nil
+            self.showTitles = [:]
+            self.showArtwork = [:]
+            self.rebuildQueue()
+            await self.refresh()
+        }
+    }
+
+    private func syncStoppedElsewhere() {
+        cloudSync = nil
+        syncSettings.enabled = false
+        problem = String(localized: "iCloud sync was turned off because its data was removed from iCloud. Your library on this device is unchanged.")
+    }
+
     // MARK: Downloads
 
     /// Applies the download rules to the current queue. Runs one at a time,
@@ -237,6 +325,7 @@ final class AppModel {
 
     /// Background app refresh: check the feeds and fetch what's new.
     func backgroundRefresh() async {
+        await syncNow()
         // refresh() starts a download run when it's done; wait for it.
         await refresh()
         await downloadRun?.value
