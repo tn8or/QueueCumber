@@ -21,7 +21,7 @@ struct NowPlayingView: View {
         Group {
             if showsVideo && verticalSizeClass == .compact {
                 // Phone turned sideways: just the picture, edge to edge.
-                VideoPlayer(player: model.engine.player)
+                VideoSurface(player: model.engine.player)
                     .ignoresSafeArea()
                     .background(.black)
                     .statusBarHidden()
@@ -40,7 +40,7 @@ struct NowPlayingView: View {
             VStack(spacing: 24) {
                 if let episode = model.playback.current {
                     if episode.isVideo {
-                        VideoPlayer(player: model.engine.player)
+                        VideoSurface(player: model.engine.player)
                             .aspectRatio(16 / 9, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     } else {
