@@ -69,7 +69,14 @@ public final class FeedFetcher: Sendable {
         upgradedFromHTTP: Bool = false,
         policy: NetworkPolicy = NetworkPolicy(wifiOnly: false)
     ) async throws(FeedFetchError) -> FetchResult {
-        var request = URLRequest(url: feedURL)
+        // A login in the address is sent as Basic auth, never in the URL, and
+        // only to the feed's own host (see `RedirectTracker`).
+        let credentials = FeedURL.credentials(of: feedURL)
+        var request = URLRequest(url: credentials == nil ? feedURL : FeedURL.withoutCredentials(feedURL))
+        if let credentials {
+            let token = Data("\(credentials.user):\(credentials.password)".utf8).base64EncodedString()
+            request.setValue("Basic \(token)", forHTTPHeaderField: "Authorization")
+        }
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/rss+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1", forHTTPHeaderField: "Accept")
         if let etag = validators.etag { request.setValue(etag, forHTTPHeaderField: "If-None-Match") }
@@ -77,7 +84,7 @@ public final class FeedFetcher: Sendable {
         request.allowsCellularAccess = !policy.wifiOnly
         request.allowsExpensiveNetworkAccess = !policy.wifiOnly
 
-        let redirects = RedirectTracker()
+        let redirects = RedirectTracker(credentialHost: credentials == nil ? nil : feedURL.host())
         let data: Data
         let response: URLResponse
         do {
@@ -99,10 +106,23 @@ public final class FeedFetcher: Sendable {
                 etag: http.value(forHTTPHeaderField: "ETag"),
                 lastModified: http.value(forHTTPHeaderField: "Last-Modified")
             )
-            return .updated(feed, newValidators, movedTo: redirects.permanentTarget)
+            return .updated(feed, newValidators, movedTo: Self.movedTarget(redirects.permanentTarget, from: feedURL))
         default:
             throw .httpStatus(http.statusCode)
         }
+    }
+
+    /// Where a feed moved to, as an address to store. A private feed keeps
+    /// its login only when it moved within the same host; a move to another
+    /// host isn't followed, because the login can't go with it.
+    static func movedTarget(_ target: URL?, from feedURL: URL) -> URL? {
+        guard let target, let credentials = FeedURL.credentials(of: feedURL) else { return target }
+        guard target.host()?.lowercased() == feedURL.host()?.lowercased(),
+              var components = URLComponents(url: target, resolvingAgainstBaseURL: false)
+        else { return nil }
+        components.user = credentials.user
+        components.password = credentials.password
+        return components.url
     }
 
     static func classify(_ code: URLError.Code, upgradedFromHTTP: Bool) -> FeedFetchError {
@@ -128,6 +148,12 @@ final class RedirectTracker: NSObject, URLSessionTaskDelegate, Sendable {
     }
 
     private let state = Mutex(State())
+    private let credentialHost: String?
+
+    init(credentialHost: String? = nil) {
+        self.credentialHost = credentialHost
+        super.init()
+    }
 
     var permanentTarget: URL? {
         state.withLock { $0.allPermanent ? $0.target : nil }
@@ -139,7 +165,7 @@ final class RedirectTracker: NSObject, URLSessionTaskDelegate, Sendable {
         willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
     ) async -> URLRequest? {
-        let secure = FeedURL.secureRedirect(request)
+        let secure = FeedURL.secureRedirect(request, credentialHost: credentialHost)
         state.withLock {
             $0.target = secure?.url
             if ![301, 308].contains(response.statusCode) { $0.allPermanent = false }

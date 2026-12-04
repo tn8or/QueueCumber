@@ -77,6 +77,21 @@ struct FeedFetcherTests {
         #expect(request.value(forHTTPHeaderField: "Cookie") == nil)
     }
 
+    @Test func sendsLoginAsBasicAuthNotInTheURL() async throws {
+        StubURLProtocol.reply.withLock { $0 = .response(status: 304, headers: [:], body: Data()) }
+        _ = try await fetcher().fetch(URL(string: "https://me:s3cret@example.com/feed.xml")!)
+        let request = try #require(StubURLProtocol.lastRequest.withLock { $0 })
+        #expect(request.url?.absoluteString == "https://example.com/feed.xml")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Basic bWU6czNjcmV0")
+    }
+
+    @Test func publicFeedSendsNoAuthorization() async throws {
+        StubURLProtocol.reply.withLock { $0 = .response(status: 304, headers: [:], body: Data()) }
+        _ = try await fetcher().fetch(feedURL)
+        let request = try #require(StubURLProtocol.lastRequest.withLock { $0 })
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
     @Test func appliesWifiOnlyPolicy() async throws {
         StubURLProtocol.reply.withLock { $0 = .response(status: 304, headers: [:], body: Data()) }
         _ = try await fetcher().fetch(feedURL, policy: NetworkPolicy(wifiOnly: true))

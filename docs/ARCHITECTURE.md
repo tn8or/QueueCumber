@@ -81,6 +81,14 @@ Device settings (Wi-Fi only, auto-download, X, cap, manual-download expiry, auto
 - **No cleartext.** A plain `http://` feed is upgraded to `https://` and tried there. If the https address can't be reached securely (certificate or connection failure), the show is marked with the status **"Not available securely"**; other errors (such as 404, or a feed that doesn't parse) mark it as broken, as for any feed. There is no App Transport Security exception, for feeds or for episodes.
 - Requests carry no cookies and no identifiers, and use a `Queuecumber/<version>` User-Agent.
 
+### Private (paid) feeds
+
+Services like Supporting Cast, Patreon and Supercast give each subscriber a private feed address, added by pasting it in (POD-2). Paid shows sold through Apple Podcasts can't be supported: Apple only delivers them in its own app.
+
+- The address is a secret: its token sits in the path or query, or it carries a login (`https://user:pass@host/feed`). It is stored like any feed address and, with sync on, goes only to the user's private iCloud.
+- Logs and error messages only ever show the host (`FeedURL.redacted`).
+- A login is sent as an HTTP Basic `Authorization` header, never in the URL, and only to the feed's own host: a redirect to another host drops it, and a permanent move to another host isn't stored, because the login can't go with it.
+
 ## Queue ranking v1
 
 Plain, explainable rules, with no on-device ML yet. Each new or unplayed episode gets a score:
