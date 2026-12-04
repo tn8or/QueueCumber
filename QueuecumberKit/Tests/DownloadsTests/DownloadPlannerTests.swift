@@ -232,6 +232,7 @@ struct CleanupTests {
     @Test func unfinishedDownloadsThatAreNoLongerWantedAreCancelled() {
         let result = plan(episodes: [ep("e1", of: "a")], queue: [], downloads: [dl("e1", .auto, state: .downloading)])
         #expect(result.remove == ["e1"])
+        #expect(result.filesToDelete.isEmpty) // nothing on disk yet
     }
 
     @Test func failedDownloadsAreRetriedIfStillWanted() {
@@ -267,6 +268,11 @@ struct CleanupTests {
         let result = plan(episodes: [ep("e1", of: "a")], queue: [], downloads: [dl("e1", .auto, state: .failed)])
         #expect(result.remove == ["e1"])
         #expect(result.start.isEmpty)
+    }
+
+    @Test func failedManualDownloadInTheQueueStaysManual() {
+        let result = plan(episodes: [ep("e1", of: "a")], queue: ["e1"], downloads: [dl("e1", .manual, state: .failed)])
+        #expect(result.start == [DownloadPlan.Start(episodeKey: "e1", origin: .manual)])
     }
 
     @Test func failedManualDownloadsAreRetriedToo() {

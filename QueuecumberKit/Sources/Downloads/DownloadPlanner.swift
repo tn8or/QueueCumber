@@ -65,6 +65,10 @@ public struct DownloadPlan: Equatable, Sendable {
     /// Failed downloads whose back-off is over. Those still wanted (and
     /// within the cap) are also in `start`.
     public var retry: [String] = []
+    /// Files the caller must delete from the downloads folder: those of
+    /// `expire` and `remove`. The coordinator clears or deletes their records
+    /// in the same step, so this is the only place their names survive.
+    public var filesToDelete: [String] = []
 }
 
 /// Decides what to download and what to clean up. A pure function of the
@@ -240,10 +244,17 @@ public enum DownloadPlanner {
             let size = estimatedBytes(episode)
             guard usedBytes + size <= settings.capBytes else { continue }
             usedBytes += size
-            plan.start.append(DownloadPlan.Start(episodeKey: key, origin: origin))
+            // A retried manual download stays manual, even if the queue
+            // wants it too, so it keeps the manual cleanup rules.
+            let keptOrigin: DownloadOrigin = origins[key] == .manual ? .manual : origin
+            plan.start.append(DownloadPlan.Start(episodeKey: key, origin: keptOrigin))
         }
 
         plan.remove = snapshot.downloads.map(\.episodeKey).filter { removing.contains($0) }
+        let deleting = Set(plan.remove).union(plan.expire)
+        plan.filesToDelete = snapshot.downloads
+            .filter { deleting.contains($0.episodeKey) }
+            .compactMap(\.localFile)
         plan.clearUnwanted.sort()
         return plan
     }
