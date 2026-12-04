@@ -41,7 +41,7 @@ Xcode stores the certificates it creates in the default keychain. So while xcode
 
 ## If a run fails
 - **"Your account already has an Apple Development signing certificate for this machine, but its private key is not installed"**: an older version of the workflow archived with a development certificate. The archive no longer needs one; it is unsigned. A leftover certificate can be revoked under *Certificates, Identifiers & Profiles › Certificates* if it isn't the one your own Xcode uses.
-- **"User interaction is not allowed"**: a keychain needed a prompt. Check that the run's *Use the signing keychain* step succeeded. 
+- **"User interaction is not allowed"**: a keychain needed a prompt. Check that `ci/signing-keychain.sh use` in the *Upload to TestFlight* step succeeded.
 
 - **"No signing certificate" / "requires an Admin key"**: the key isn't Admin, or the secret is cut short. Re-create it as above.
 - **"Cloud signing permission error"**: in *Users and Access*, check the key's role is Admin and that it's a Team key, not an individual key.

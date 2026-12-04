@@ -118,5 +118,5 @@ jobs:
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/Queuecumber.xcarchive" "$RUNNER_TEMP/export"
-          # In case the archive step was cancelled before its own restore.
+          # In case the upload step was cancelled before its own restore.
           ci/signing-keychain.sh restore
