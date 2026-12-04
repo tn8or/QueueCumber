@@ -129,4 +129,50 @@ final class PlaybackUITests: XCTestCase {
         screenshot("11 Settings")
         app.buttons["settings.done"].tap()
     }
+
+    func testVideoGoesFullScreenInLandscape() {
+        app.terminate()
+        app.launchArguments += ["-UITestVideo"]
+        app.launch()
+
+        let row = app.buttons["episode-uitest-video"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        let miniInfo = app.descendants(matching: .any)["miniPlayer.info"]
+        waitFor("label CONTAINS 'Video Episode'", miniInfo)
+        miniInfo.tap()
+        XCTAssertTrue(app.staticTexts["nowPlaying.title"].waitForExistence(timeout: 5))
+        screenshot("12 Video, portrait")
+
+        // Turned sideways, the video fills the screen.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.descendants(matching: .any)["nowPlaying.fullScreenVideo"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["nowPlaying.title"].exists)
+        // Let the rotation finish before looking at it.
+        let landscape = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                let frame = self.app.windows.firstMatch.frame
+                return frame.width > frame.height
+            },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+        sleep(1)
+        let video = app.descendants(matching: .any)["nowPlaying.fullScreenVideo"].frame
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(video.width, window.width * 0.9, "the video should fill the width")
+        screenshot("13 Video, landscape")
+
+        // Back upright, the full player returns.
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.staticTexts["nowPlaying.title"].waitForExistence(timeout: 5))
+        app.buttons["nowPlaying.close"].tap()
+
+        // Outside the player the app stays upright.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        let upright = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(upright.height, upright.width)
+        XCUIDevice.shared.orientation = .portrait
+    }
 }
