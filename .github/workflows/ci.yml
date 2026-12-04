@@ -30,10 +30,20 @@ jobs:
         # DEVELOPER_DIR instead of `sudo xcode-select`, so it works without
         # admin rights on a self-hosted Mac too.
         run: |
-          XCODE=$(ls -d /Applications/Xcode*.app | grep -vi beta | sort -V | tail -1)
-          echo "Using $XCODE"
-          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
-          DEVELOPER_DIR="$XCODE/Contents/Developer" xcodebuild -version
+          XCODE=$(ls -d /Applications/Xcode*.app ~/Applications/Xcode*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
+          if [ -n "$XCODE" ]; then
+            DEV="$XCODE/Contents/Developer"
+          else
+            # Fall back to the machine's selected Xcode.
+            DEV=$(xcode-select -p 2>/dev/null || true)
+          fi
+          if [ -z "$DEV" ] || [ ! -x "$DEV/usr/bin/xcodebuild" ]; then
+            echo "::error::No full Xcode found on this runner (only Command Line Tools, or nothing). Install Xcode with an iOS simulator runtime." >&2
+            exit 1
+          fi
+          echo "Using $DEV"
+          echo "DEVELOPER_DIR=$DEV" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$DEV" xcodebuild -version
           # A runner service on a self-hosted Mac may start without Homebrew on its PATH.
           if [ -d /opt/homebrew/bin ]; then echo /opt/homebrew/bin >> "$GITHUB_PATH"; fi
 
