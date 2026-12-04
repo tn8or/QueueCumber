@@ -71,6 +71,29 @@ struct QueueMaintainerTests {
         #expect(Set(queue.dropFirst(2).map(\.episodeKey)) == Set(keys["a"]!.prefix(2)))
     }
 
+    @Test func queuedEpisodesOfALeftShowGoButManualOnesStay() throws {
+        let (library, keys) = try library(shows: ["a": 2, "b": 2])
+        try QueueMaintainer().rebuild(library: library, now: now)
+        // b1 placed by hand at the top; b0 started.
+        try library.removeFromQueue(keys["b"]![1])
+        try library.setQueue([keys["b"]![1]] + (try library.queue().map(\.episodeKey)), newOrigin: .manual)
+        try library.savePosition(60, for: keys["b"]![0], at: now)
+        try library.unsubscribe(try library.episode(keys["b"]![0])!.podcastKey, now: now)
+        try QueueMaintainer().rebuild(library: library, now: now)
+        let queued = try library.queue().map(\.episodeKey)
+        #expect(!queued.contains(keys["b"]![0]))
+        #expect(queued.contains(keys["b"]![1]))
+        #expect(Set(queued).isSuperset(of: keys["a"]!))
+    }
+
+    @Test func finishedManualEntriesLeave() throws {
+        let (library, keys) = try library(shows: ["a": 3])
+        try library.setQueue([keys["a"]![2]], newOrigin: .manual)
+        try library.markCompleted(keys["a"]![2], at: now)
+        try QueueMaintainer().rebuild(library: library, now: now)
+        #expect(!(try library.queue().map(\.episodeKey)).contains(keys["a"]![2]))
+    }
+
     @Test func skippedEpisodesStayOut() throws {
         let (library, keys) = try library(shows: ["a": 2])
         let show = try library.episode(keys["a"]![0])!.podcastKey
