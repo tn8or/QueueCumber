@@ -30,7 +30,13 @@ jobs:
         # DEVELOPER_DIR instead of `sudo xcode-select`, so it works without
         # admin rights on a self-hosted Mac too.
         run: |
-          XCODE=$(ls -d /Applications/Xcode*.app ~/Applications/Xcode*.app 2>/dev/null | grep -vi beta | sort -V | tail -1 || true)
+          # Sort by each Xcode's own version, not its path, and skip betas.
+          XCODE=$(for d in /Applications/Xcode*.app ~/Applications/Xcode*.app; do
+                    [ -d "$d" ] || continue
+                    case "$(basename "$d")" in *[Bb]eta*) continue ;; esac
+                    v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$d/Contents/Info.plist" 2>/dev/null) || continue
+                    echo "$v $d"
+                  done | sort -V | tail -1 | cut -d' ' -f2-)
           if [ -n "$XCODE" ]; then
             DEV="$XCODE/Contents/Developer"
           else
