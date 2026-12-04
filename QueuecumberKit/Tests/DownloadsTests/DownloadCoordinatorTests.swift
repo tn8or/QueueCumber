@@ -86,6 +86,7 @@ struct DownloadCoordinatorTests {
 
         let nextDay = try DownloadCoordinator.run(library: library, queue: [], settings: DownloadSettings(), now: now.addingTimeInterval(25 * 3600))
         #expect(nextDay.remove == [keys[0]])
+        #expect(nextDay.filesToDelete == ["a.mp3"])
         #expect(try library.downloads().isEmpty)
     }
 
@@ -106,9 +107,12 @@ struct DownloadCoordinatorTests {
         let later = now.addingTimeInterval(8 * 86_400)
         let plan = try DownloadCoordinator.run(library: library, queue: [], settings: DownloadSettings(keepManualDays: 7), now: later)
         #expect(plan.expire == [keys[0]])
+        #expect(plan.filesToDelete == ["a.mp3"])
         #expect(try library.download(keys[0])?.state == .expired)
+        #expect(try library.download(keys[0])?.localFile == nil)
 
         let again = try DownloadCoordinator.run(library: library, queue: [], settings: DownloadSettings(keepManualDays: 7), now: later)
         #expect(again.start.isEmpty)
+        #expect(again.filesToDelete.isEmpty)
     }
 }

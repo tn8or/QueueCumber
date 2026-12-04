@@ -232,6 +232,7 @@ struct CleanupTests {
     @Test func unfinishedDownloadsThatAreNoLongerWantedAreCancelled() {
         let result = plan(episodes: [ep("e1", of: "a")], queue: [], downloads: [dl("e1", .auto, state: .downloading)])
         #expect(result.remove == ["e1"])
+        #expect(result.filesToDelete.isEmpty) // nothing on disk yet
     }
 
     @Test func failedDownloadsAreRetriedIfStillWanted() {

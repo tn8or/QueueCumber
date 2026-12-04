@@ -7,8 +7,8 @@ import Storage
 
 /// Runs the planner against the library and records its decisions.
 ///
-/// The caller (the app's download executor) then deletes the files of
-/// `plan.expire` and `plan.remove` and hands `plan.start` to the background URLSession. Starts
+/// The caller (the app's download executor) then deletes
+/// `plan.filesToDelete` and hands `plan.start` to the background URLSession. Starts
 /// are saved as `queued` records straight away, so running the coordinator
 /// again before they finish doesn't start them twice, even when two runs
 /// overlap.
