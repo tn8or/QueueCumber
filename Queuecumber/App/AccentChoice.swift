@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import SwiftUI
+import UIKit
 
 /// The colour of buttons, the tab bar and the player. iOS has no
 /// system-wide accent colour that apps can read, so it's a setting here.
@@ -35,6 +36,18 @@ enum AccentChoice: String, CaseIterable, Identifiable {
         case .pink: "Pink"
         case .purple: "Purple"
         case .graphite: "Graphite"
+        }
+    }
+
+    /// Some UIKit-backed controls (menu pickers, for one) take their color
+    /// from the window rather than from SwiftUI's tint, so set it there too.
+    @MainActor
+    func applyToWindows() {
+        let color = UIColor(self.color)
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                window.tintColor = color
+            }
         }
     }
 }
