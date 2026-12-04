@@ -6,9 +6,12 @@ import SwiftUI
 
 @main
 struct QueuecumberApp: App {
+    @State private var model = UITestSeed.isActive ? UITestSeed.makeModel() : AppModel()
+
     var body: some Scene {
         WindowGroup {
             RootView()
+                .environment(model)
         }
     }
 }

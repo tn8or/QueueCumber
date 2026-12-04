@@ -37,19 +37,28 @@ struct RootView: View {
             ForEach(RootTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab) {
                     NavigationStack {
-                        ContentUnavailableView(
-                            tab.title,
-                            systemImage: tab.systemImage,
-                            description: Text("Coming soon.")
-                        )
-                        .navigationTitle(tab.title)
+                        switch tab {
+                        case .upNext:
+                            UpNextView()
+                        case .latest, .library:
+                            ContentUnavailableView(
+                                tab.title,
+                                systemImage: tab.systemImage,
+                                description: Text("Coming soon.")
+                            )
+                            .navigationTitle(tab.title)
+                        }
                     }
                 }
             }
+        }
+        .tabViewBottomAccessory {
+            MiniPlayer()
         }
     }
 }
 
 #Preview {
     RootView()
+        .environment(UITestSeed.makeModel())
 }

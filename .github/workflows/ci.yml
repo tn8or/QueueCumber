@@ -86,11 +86,32 @@ jobs:
 
       - name: Build and test
         run: |
+          rm -rf TestResults.xcresult
           xcodebuild test \
             -project Queuecumber.xcodeproj \
             -scheme Queuecumber \
             -destination "id=$SIM_UDID" \
+            -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Export UI test screenshots
+        if: always()
+        run: |
+          rm -rf screenshots
+          mkdir -p screenshots
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
+          fi
+          ls screenshots
+
+      - name: Upload UI test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Delete the job's simulator
         if: always() && env.SIM_UDID != ''

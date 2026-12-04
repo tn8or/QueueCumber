@@ -1,0 +1,80 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import Storage
+import SwiftUI
+
+/// The queue: tap to play, swipe to take an episode out, pull to refresh.
+struct UpNextView: View {
+    @Environment(AppModel.self) private var model
+    @State private var addingShow = false
+
+    var body: some View {
+        List {
+            ForEach(model.queue, id: \.key) { episode in
+                Button {
+                    model.play(episode.key)
+                } label: {
+                    EpisodeRow(
+                        episode: episode,
+                        show: model.showTitle(episode.podcastKey),
+                        isCurrent: model.playback.current?.key == episode.key
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("episode-\(episode.guid)")
+                .swipeActions {
+                    Button("Remove", systemImage: "minus.circle", role: .destructive) {
+                        model.removeFromQueue(episode.key)
+                    }
+                }
+            }
+        }
+        .overlay {
+            if model.queue.isEmpty {
+                ContentUnavailableView(
+                    "Nothing queued",
+                    systemImage: "list.bullet",
+                    description: Text("Add a show, then pull down to check for episodes.")
+                )
+            }
+        }
+        .refreshable { await model.refresh(force: true) }
+        .navigationTitle("Up Next")
+        .toolbar {
+            Button("Add Show", systemImage: "plus") { addingShow = true }
+        }
+        .sheet(isPresented: $addingShow) { AddShowView() }
+    }
+}
+
+struct EpisodeRow: View {
+    let episode: Episode
+    let show: String
+    var isCurrent = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(show)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Text(episode.title)
+                .font(.body.weight(isCurrent ? .semibold : .regular))
+                .lineLimit(2)
+            HStack(spacing: 8) {
+                if let published = episode.publishedAt {
+                    Text(published, format: .relative(presentation: .named))
+                }
+                if let duration = episode.duration {
+                    Text(Duration.seconds(duration), format: .units(allowed: [.hours, .minutes], width: .abbreviated))
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+    }
+}
