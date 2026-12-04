@@ -11,8 +11,8 @@ How the official builds get to TestFlight. This is for the maintainer; forks use
 
 The **TestFlight** workflow (`.github/workflows/testflight.yml`) is started by hand from the Actions tab. It runs only from `main` and only on the project's own Mac. It:
 
-1. builds a Release archive with the build number `100 + run number`, so each upload is higher than the last;
-2. signs it with Xcode's cloud signing, using an App Store Connect API key;
+1. builds a Release archive with the build number `100 + run number`, so each upload is higher than the last. Like Xcode Cloud, it archives ad-hoc signed, so no development certificate or profile is needed on the Mac;
+2. signs it for the App Store with Xcode's cloud signing during the export, using an App Store Connect API key;
 3. uploads it to App Store Connect (`ci/ExportOptions.plist`).
 
 Builds are marked **internal testing only**: they can go to the team's own testers, never to external testers or the App Store. Remove `testFlightInternalTestingOnly` from the export options for the first public beta.
@@ -40,6 +40,7 @@ The runner is a background service, so it can't unlock the login keychain or ans
 Xcode stores the certificates it creates in the default keychain. So while xcodebuild archives and exports, this keychain is made the default; the user's own default and search list are saved to `~/.queuecumber-ci/original-keychains` first and put back straight after. If a run is interrupted before that, the next run puts them back before doing anything else. To put them back by hand, run `ci/signing-keychain.sh restore`. To start over, delete the keychain and the `~/.queuecumber-ci` folder.
 
 ## If a run fails
+- **"Your account already has an Apple Development signing certificate for this machine, but its private key is not installed"**: an older version of the workflow archived with a development certificate. The archive no longer needs one. A leftover certificate can be revoked under *Certificates, Identifiers & Profiles › Certificates* if it isn't the one your own Xcode uses.
 - **"User interaction is not allowed"**: a keychain needed a prompt. Check that the run's *Use the signing keychain* step succeeded. On the first run the archive is retried once, after codesign is allowed to use the new key.
 
 - **"No signing certificate" / "requires an Admin key"**: the key isn't Admin, or the secret is cut short. Re-create it as above.
