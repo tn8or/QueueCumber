@@ -11,6 +11,7 @@ import Playback
 import Refresh
 import Storage
 import Sync
+import UIKit
 
 /// The app's state: the library, the player and the queue on screen.
 @MainActor
@@ -259,6 +260,9 @@ final class AppModel {
         )
         cloudSync = sync
         sync.start()
+        // Silent pushes tell the sync engine another device changed
+        // something; it handles them itself.
+        UIApplication.shared.registerForRemoteNotifications()
     }
 
     private func stopSync() {

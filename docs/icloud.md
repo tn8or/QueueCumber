@@ -13,7 +13,7 @@ Sync uses `CKSyncEngine` against the user's **private** database in the containe
 
 ## One-time setup
 
-1. **App ID.** *Certificates, Identifiers & Profiles › Identifiers › dk.queuecumber.app*: iCloud enabled with CloudKit, and the container `iCloud.dk.queuecumber.app` assigned.
+1. **App ID.** *Certificates, Identifiers & Profiles › Identifiers › dk.queuecumber.app*: iCloud enabled with CloudKit, the container `iCloud.dk.queuecumber.app` assigned, and **Push Notifications** enabled (CloudKit's change notifications use it; no push certificate or key is needed).
 2. **Schema in Development.** TestFlight and App Store builds use the **Production** environment, where CloudKit doesn't create record types on its own. In the [CloudKit Console](https://icloud.developer.apple.com/), open the container's **Development** environment, choose *Import Schema…* and pick `cloudkit/schema.ckdb`. Check that the four record types show up under *Record Types*.
 
    The same can be done from a Mac with `xcrun cktool import-schema --team-id 4Q57LAWR77 --container-id iCloud.dk.queuecumber.app --environment development --file cloudkit/schema.ckdb`, after saving a management token (*Settings › Tokens & Keys*) with `xcrun cktool save-token --type management`.

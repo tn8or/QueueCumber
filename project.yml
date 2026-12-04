@@ -58,6 +58,7 @@ targets:
         UIBackgroundModes:
           - audio
           - fetch
+          - remote-notification
         BGTaskSchedulerPermittedIdentifiers:
           - dk.queuecumber.refresh
         # Landscape is only allowed while a video plays (OrientationLock.swift);
@@ -84,6 +85,7 @@ targets:
           - iCloud.dk.queuecumber.app
         com.apple.developer.icloud-services:
           - CloudKit
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dk.queuecumber.app
