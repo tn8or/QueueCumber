@@ -1,0 +1,116 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Builds the app from main and uploads it to TestFlight (internal testers
+# only). Started by hand: Actions › TestFlight › Run workflow.
+#
+# Needs, in the "testflight" environment (Settings › Environments):
+#   ASC_KEY_ID        App Store Connect API key ID
+#   ASC_ISSUER_ID     the issuer ID shown above the keys list
+#   ASC_KEY_P8        the contents of the downloaded AuthKey_XXXX.p8 file
+# The key needs the Admin role: xcodebuild's cloud signing requires it.
+# See docs/testflight.md.
+
+name: TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: What to test in this build (shown in the run summary)
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    # Only from main, only on the project's own Mac: the signing key never
+    # reaches a GitHub-hosted runner or a fork.
+    if: github.ref == 'refs/heads/main' && github.repository == 'tn8or/Queuecumber'
+    runs-on: [self-hosted, macOS]
+    environment: testflight
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select newest stable Xcode
+        uses: ./.github/actions/select-xcode
+
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v xcodegen || brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Write the API key
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          if [ -z "$ASC_KEY_P8" ] || [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ]; then
+            echo "::error::ASC_KEY_P8, ASC_KEY_ID and ASC_ISSUER_ID must be set in the testflight environment. See docs/testflight.md." >&2
+            exit 1
+          fi
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          umask 077
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
+
+      - name: Archive
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          # Each run gets a higher build number than the last.
+          BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          xcodebuild archive \
+            -project Queuecumber.xcodeproj \
+            -scheme Queuecumber \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Queuecumber.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+
+      - name: Upload to TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Queuecumber.xcarchive" \
+            -exportOptionsPlist ci/ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Summary
+        env:
+          NOTES: ${{ inputs.notes }}
+        run: |
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleShortVersionString' "$RUNNER_TEMP/Queuecumber.xcarchive/Info.plist")
+          {
+            echo "### Uploaded Queuecumber $VERSION ($BUILD_NUMBER)"
+            echo "From \`${GITHUB_SHA::7}\`. App Store Connect processes it for about 10–30 minutes before it shows up in TestFlight."
+            if [ -n "$NOTES" ]; then echo; echo "$NOTES"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/Queuecumber.xcarchive" "$RUNNER_TEMP/export"
