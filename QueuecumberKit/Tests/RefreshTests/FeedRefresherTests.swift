@@ -163,18 +163,30 @@ struct FeedRefresherTests {
         #expect(try library.podcast(key)?.status == .ok)
     }
 
-    @Test func offlineRefreshIsRetriedOnTheNextRun() async throws {
+    @Test func unreachableShowIsRetriedAfterFifteenMinutes() async throws {
         let library = try Library.inMemory()
         let key = try library.subscribe(to: "https://a.example.com/feed", now: now)
+        // A quiet show: its newest episode is 60 days old, so a successful
+        // refresh would make it wait a day.
+        try library.apply(.updated(feed("Quiet", episodes: 1, age: 60 * 86_400), Validators(), movedTo: nil), to: key, now: now.addingTimeInterval(-2 * 86_400))
+
         let offline = StubSource(["https://a.example.com/feed": .failure(.network(-1009))])
         let fixed = now
         let first = try await FeedRefresher(source: offline).refreshAll(library: library, policy: NetworkPolicy(wifiOnly: false), now: { fixed })
         #expect(first.failed == [key: .network(-1009)])
+        #expect(try library.podcast(key)?.lastNetworkFailureAt == now)
 
+        // Not hammered on every refresh...
         let online = StubSource([:])
         let soon = now.addingTimeInterval(60)
         let second = try await FeedRefresher(source: online).refreshAll(library: library, policy: NetworkPolicy(wifiOnly: false), now: { soon })
-        #expect(second.notModified == [key])
+        #expect(second.skipped == [key])
+
+        // ...but not made to wait a day either.
+        let later = now.addingTimeInterval(16 * 60)
+        let third = try await FeedRefresher(source: online).refreshAll(library: library, policy: NetworkPolicy(wifiOnly: false), now: { later })
+        #expect(third.notModified == [key])
+        #expect(try library.podcast(key)?.lastNetworkFailureAt == nil)
     }
 
     @Test func unknownShowReturnsNil() async throws {
@@ -211,6 +223,22 @@ struct RefreshScheduleTests {
         let old = now.addingTimeInterval(-60 * 86_400)
         #expect(!schedule.isDue(try podcast(lastRefresh: 3600), newestEpisode: old, now: now))
         #expect(schedule.isDue(try podcast(lastRefresh: 25 * 3600), newestEpisode: old, now: now))
+    }
+
+    @Test func networkFailureWaitsFifteenMinutes() throws {
+        var failing = try podcast(lastRefresh: 3600)
+        failing.lastNetworkFailureAt = now.addingTimeInterval(-5 * 60)
+        #expect(!schedule.isDue(failing, newestEpisode: now, now: now))
+        failing.lastNetworkFailureAt = now.addingTimeInterval(-16 * 60)
+        #expect(schedule.isDue(failing, newestEpisode: now.addingTimeInterval(-90 * 86_400), now: now))
+    }
+
+    @Test func networkFailureDoesNotShortenTheBrokenFeedWait() throws {
+        var broken = try podcast(lastRefresh: 7 * 3600, status: .broken)
+        broken.lastNetworkFailureAt = now.addingTimeInterval(-20 * 60)
+        #expect(!schedule.isDue(broken, newestEpisode: nil, now: now))
+        broken.lastNetworkFailureAt = now.addingTimeInterval(-7 * 3600)
+        #expect(schedule.isDue(broken, newestEpisode: nil, now: now))
     }
 
     @Test func failedFeedRetriesEverySixHours() throws {

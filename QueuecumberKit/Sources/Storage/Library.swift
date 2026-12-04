@@ -93,6 +93,7 @@ public final class Library: Sendable {
         try db.write { db in
             guard var podcast = try Podcast.fetchOne(db, key: key) else { return }
             podcast.lastRefreshAt = now
+            podcast.lastNetworkFailureAt = nil
             podcast.status = .ok
 
             guard case let .updated(feed, validators, movedTo) = result else {
@@ -138,19 +139,24 @@ public final class Library: Sendable {
     /// episodes; the UI explains the status.
     ///
     /// A network error (offline, cancelled, timed out) says nothing about the
-    /// feed, so it changes nothing: neither the status nor `lastRefreshAt`,
-    /// and the show is tried again on the next refresh.
+    /// feed, so it leaves the status and `lastRefreshAt` alone. It only
+    /// records the failure, so the show is tried again after a short wait
+    /// (see `RefreshSchedule`) instead of on every refresh.
     public func recordFailure(_ error: FeedFetchError, for key: String, now: Date = Date()) throws {
-        let status: FeedStatus
-        switch error {
-        case .insecureOnly: status = .insecureOnly
-        case .httpStatus, .parse: status = .broken
-        case .network: return
-        }
         try db.write { db in
             guard var podcast = try Podcast.fetchOne(db, key: key) else { return }
-            podcast.lastRefreshAt = now
-            podcast.status = status
+            switch error {
+            case .network:
+                podcast.lastNetworkFailureAt = now
+            case .insecureOnly:
+                podcast.lastRefreshAt = now
+                podcast.lastNetworkFailureAt = nil
+                podcast.status = .insecureOnly
+            case .httpStatus, .parse:
+                podcast.lastRefreshAt = now
+                podcast.lastNetworkFailureAt = nil
+                podcast.status = .broken
+            }
             try podcast.update(db)
         }
     }

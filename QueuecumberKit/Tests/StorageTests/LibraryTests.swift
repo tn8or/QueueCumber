@@ -103,6 +103,7 @@ struct LibraryTests {
         try library.recordFailure(.network(-1009), for: key, now: now)
         #expect(try library.podcast(key)?.status == .ok)
         #expect(try library.podcast(key)?.lastRefreshAt == nil)
+        #expect(try library.podcast(key)?.lastNetworkFailureAt == now)
 
         try library.recordFailure(.insecureOnly, for: key, now: now)
         #expect(try library.podcast(key)?.status == .insecureOnly)

@@ -95,6 +95,14 @@ enum Schema {
             }
         }
 
+        migrator.registerMigration("v3-network-failures") { db in
+            try db.alter(table: "podcast") { t in
+                // Lets a show whose host can't be reached wait a little
+                // before the next try, without counting as refreshed.
+                t.add(column: "lastNetworkFailureAt", .datetime)
+            }
+        }
+
         return migrator
     }
 }
