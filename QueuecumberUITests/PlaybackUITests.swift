@@ -12,7 +12,9 @@ final class PlaybackUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-UITestSeed"]
+        // A fixed language and region, so labels like "1.5×" don't depend
+        // on the Mac running the tests (a Danish one shows "1,5×").
+        app.launchArguments = ["-UITestSeed", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
     }
 
