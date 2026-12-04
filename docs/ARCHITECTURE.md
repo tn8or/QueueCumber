@@ -107,9 +107,11 @@ Serial shows (`itunes:type` serial) aren't handled yet; that needs the parser to
   If it climbs back into the top 5 within those 24 h, it stays.
 - **Manual downloads and "Always download" shows** follow the same rules:
   - removed 24 h after they're played;
-  - an unheard one is kept until played, unless **"Keep manual downloads for X days"** is switched on (off by default; X = 7 when switched on). Then it is removed X days after it was downloaded, heard or not.
+  - an unheard one is kept until played, unless **"Keep manual downloads for X days"** is switched on (off by default; X = 7 when switched on). Then it is removed X days after it was downloaded, heard or not. Its record stays as *expired*, so it isn't downloaded straight back while it's still in the top 5 or the show's newest N.
 - **"Always download" shows also have a per-show maximum** (default 3 episodes). Only the newest N unheard episodes are kept; older ones are removed 24 h after dropping out of the newest N.
 - **Unsubscribing** removes all of the show's downloads 24 h later, so an accidental unsubscribe can be undone.
+- An episode you download again after playing it isn't removed until you play it again.
+- **Failed downloads** are retried after 15 minutes, then 30, 60 and so on (at most a day apart), up to 5 times. After that the failure is shown, and you can retry by hand.
 
 So every download has a cleanup path.
 

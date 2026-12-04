@@ -1,4 +1,4 @@
-<p align="center"><img src="design/icon.svg" width="160" alt="Queuecumber icon: a cucumber with its slices lined up as a queue"></p>
+<p align="center"><img src="design/icon.svg" width="160" alt="Queuecumber icon: a cucumber slice with a play button at its centre"></p>
 
 # Queuecumber
 
