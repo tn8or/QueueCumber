@@ -5,7 +5,7 @@ title: Queuecumber
 <!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
 
 <div class="hero">
-  <img src="{{ '/assets/icon.svg' | relative_url }}" alt="Queuecumber icon: a cucumber with its slices lined up as a queue">
+  <img src="{{ '/assets/icon.svg' | relative_url }}" alt="Queuecumber icon: a cucumber slice with a play button at its centre">
   <h1>Queuecumber</h1>
   <p class="tagline">The podcast player that builds your queue for you, without telling anyone.</p>
   <span class="status">In development · not yet on the App Store</span>
