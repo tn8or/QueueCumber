@@ -66,36 +66,10 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY"
           echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
-      - name: Unlock the signing keychain
-        # The runner is a background service: it can't unlock the login
-        # keychain or answer its prompts ("User interaction is not allowed").
-        # Xcode keeps the development certificate it creates in a keychain of
-        # its own instead, made on the first run. Its random password stays
-        # in a file only this user can read.
-        run: |
-          DIR="$HOME/.queuecumber-ci"
-          KC="$HOME/Library/Keychains/queuecumber-ci.keychain-db"
-          mkdir -p "$DIR" && chmod 700 "$DIR"
-          if [ ! -f "$DIR/keychain-password" ]; then
-            ( umask 077; openssl rand -hex 32 > "$DIR/keychain-password" )
-          fi
-          PASS=$(cat "$DIR/keychain-password")
-          if [ ! -f "$KC" ]; then
-            security create-keychain -p "$PASS" "$KC"
-          fi
-          security unlock-keychain -p "$PASS" "$KC"
-          # Locks again after an hour without use.
-          security set-keychain-settings -lut 3600 "$KC"
-
-          # Remember the user's keychain setup, to put it back afterwards.
-          security default-keychain -d user | tr -d ' "' > "$RUNNER_TEMP/default-keychain"
-          security list-keychains -d user | tr -d '"' | xargs > "$RUNNER_TEMP/keychain-list"
-          # New certificates go into this keychain; the others stay searchable.
-          security list-keychains -d user -s "$KC" $(cat "$RUNNER_TEMP/keychain-list")
-          security default-keychain -d user -s "$KC"
-          # Let codesign use the keys in it without asking.
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$PASS" "$KC" >/dev/null 2>&1 || true
-          echo "CI_KEYCHAIN=$KC" >> "$GITHUB_ENV"
+      - name: Use the signing keychain
+        # See ci/signing-keychain.sh. The user's default keychain is switched
+        # only for the archive below and put back straight after it.
+        run: ci/signing-keychain.sh use
 
       - name: Archive
         env:
@@ -118,12 +92,12 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
           }
+          trap 'ci/signing-keychain.sh restore' EXIT
           if ! archive; then
             # On the first run Xcode has just created the development key;
             # allow codesign to use it, then try once more.
             echo "::notice::Archive failed; allowing codesign to use new keys and retrying once."
-            security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
-              -k "$(cat "$HOME/.queuecumber-ci/keychain-password")" "$CI_KEYCHAIN" >/dev/null
+            ci/signing-keychain.sh allow-codesign
             archive
           fi
 
@@ -156,11 +130,5 @@ jobs:
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/AuthKey_"*.p8 "$RUNNER_TEMP/Queuecumber.xcarchive" "$RUNNER_TEMP/export"
-          # Put the user's own keychain setup back.
-          if [ -s "$RUNNER_TEMP/default-keychain" ]; then
-            security default-keychain -d user -s "$(cat "$RUNNER_TEMP/default-keychain")"
-          fi
-          if [ -s "$RUNNER_TEMP/keychain-list" ]; then
-            security list-keychains -d user -s $(cat "$RUNNER_TEMP/keychain-list")
-          fi
-          if [ -n "$CI_KEYCHAIN" ]; then security lock-keychain "$CI_KEYCHAIN" || true; fi
+          # In case the archive step was cancelled before its own restore.
+          ci/signing-keychain.sh restore
