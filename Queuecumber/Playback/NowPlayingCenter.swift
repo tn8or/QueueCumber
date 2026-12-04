@@ -1,0 +1,81 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import MediaPlayer
+import Playback
+
+/// Lock screen, Control Centre, headphone and car controls.
+@MainActor
+final class NowPlayingCenter {
+    private weak var model: AppModel?
+
+    init(model: AppModel) {
+        self.model = model
+        let commands = MPRemoteCommandCenter.shared()
+        let settings = model.playback.settings
+
+        commands.playCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.model?.resume() }
+            return .success
+        }
+        commands.pauseCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.model?.pause() }
+            return .success
+        }
+        commands.togglePlayPauseCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.model?.togglePlayPause() }
+            return .success
+        }
+
+        commands.skipForwardCommand.preferredIntervals = [NSNumber(value: settings.skipForward)]
+        commands.skipForwardCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.model?.skipForward() }
+            return .success
+        }
+        commands.skipBackwardCommand.preferredIntervals = [NSNumber(value: settings.skipBack)]
+        commands.skipBackwardCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.model?.skipBack() }
+            return .success
+        }
+
+        // Track buttons (headphones, car): skip time, or episodes as a setting.
+        commands.nextTrackCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.model?.nextCommand() }
+            return .success
+        }
+        commands.previousTrackCommand.addTarget { [weak self] _ in
+            MainActor.assumeIsolated { self?.model?.previousCommand() }
+            return .success
+        }
+
+        commands.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            let position = event.positionTime
+            MainActor.assumeIsolated { self?.model?.seek(to: position) }
+            return .success
+        }
+    }
+
+    /// Refreshes what the lock screen shows.
+    func update() {
+        guard let model, let episode = model.playback.current else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
+        var info: [String: Any] = [
+            MPMediaItemPropertyTitle: episode.title,
+            MPMediaItemPropertyArtist: model.showTitle(episode.podcastKey),
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: model.engine.currentTime,
+            MPNowPlayingInfoPropertyPlaybackRate: model.playback.isPlaying ? model.playback.speed : 0,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: model.playback.speed,
+            MPNowPlayingInfoPropertyMediaType: episode.isVideo
+                ? MPNowPlayingInfoMediaType.video.rawValue
+                : MPNowPlayingInfoMediaType.audio.rawValue,
+        ]
+        if let duration = model.engine.duration {
+            info[MPMediaItemPropertyPlaybackDuration] = duration
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+}

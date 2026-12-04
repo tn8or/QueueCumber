@@ -163,6 +163,16 @@ struct PlaybackControllerTests {
         #expect(try library.queue().map(\.episodeKey).contains(keys[0]) == !played)
     }
 
+    @Test(arguments: [(30.0, false), (100.0, false), (108.0, true)])
+    func shortEpisodesOnlyCountAt90Percent(position: Double, played: Bool) throws {
+        let player = controller()
+        try player.play(keys[0])
+        engine.duration = 120
+        engine.currentTime = position
+        try player.tick()
+        #expect((try library.playState(keys[0])?.completedAt != nil) == played)
+    }
+
     @Test func playedOnlyOncePerPlay() throws {
         let player = controller()
         try player.play(keys[0])
@@ -183,6 +193,17 @@ struct PlaybackControllerTests {
         #expect(!player.isPlaying)
         #expect(!engine.playing)
         #expect(try library.playState(keys[0])?.completedAt != nil)
+    }
+
+    @Test func reportsQueueChangesWhenAnEpisodeEndsOnItsOwn() throws {
+        let player = controller()
+        var changes = 0
+        player.onQueueChange = { changes += 1 }
+        try player.play(keys[0])
+        engine.duration = 3600
+        engine.finish()
+        #expect(changes >= 1)
+        #expect(try library.queue().map(\.episodeKey) == [keys[1], keys[2]])
     }
 
     @Test func autoplayStartsTheNextEpisode() throws {

@@ -21,12 +21,27 @@ settings:
     DEVELOPMENT_TEAM: 4Q57LAWR77
     CODE_SIGN_STYLE: Automatic
 
+packages:
+  QueuecumberKit:
+    path: QueuecumberKit
+
 targets:
   Queuecumber:
     type: application
     platform: iOS
     sources:
       - Queuecumber
+    dependencies:
+      - package: QueuecumberKit
+        product: Feeds
+      - package: QueuecumberKit
+        product: Storage
+      - package: QueuecumberKit
+        product: Refresh
+      - package: QueuecumberKit
+        product: Queue
+      - package: QueuecumberKit
+        product: Playback
     info:
       path: Queuecumber/Info.plist
       properties:
@@ -48,6 +63,7 @@ targets:
     scheme:
       testTargets:
         - QueuecumberTests
+        - QueuecumberUITests
 
   QueuecumberTests:
     type: bundle.unit-test
@@ -60,3 +76,16 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: dk.queuecumber.app.tests
+
+  QueuecumberUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - QueuecumberUITests
+    dependencies:
+      - target: Queuecumber
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: dk.queuecumber.app.uitests
+        TEST_TARGET_NAME: Queuecumber

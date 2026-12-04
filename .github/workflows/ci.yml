@@ -22,7 +22,9 @@ jobs:
     # Mac (about 3x faster than a GitHub-hosted runner). PRs from forks
     # never touch it: they run on a GitHub-hosted runner (free for public
     # repositories), after a maintainer approves the run.
-    runs-on: ${{ fromJSON((github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS"]' || '"macos-26"') }}
+    # Set the repository variable CI_RUNNER to "github" to send every run to
+    # GitHub-hosted runners, e.g. while the Mac is asleep or away.
+    runs-on: ${{ fromJSON((vars.CI_RUNNER != 'github' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","macOS"]' || '"macos-26"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -105,11 +107,44 @@ jobs:
 
       - name: Build and test
         run: |
+          rm -rf TestResults.xcresult
           xcodebuild test \
             -project Queuecumber.xcodeproj \
             -scheme Queuecumber \
             -destination "id=$SIM_UDID" \
+            -resultBundlePath TestResults.xcresult \
+            -derivedDataPath "$BUILD_DIR/DerivedData" \
+            -clonedSourcePackagesDirPath "$BUILD_DIR/SourcePackages" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Export UI test screenshots
+        if: always()
+        run: |
+          rm -rf screenshots
+          mkdir -p screenshots
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
+          fi
+          ls screenshots
+          # Small JPEG copies in the log too, base64, so they can be read
+          # where artifact storage isn't reachable.
+          for f in screenshots/*.png; do
+            [ -f "$f" ] || continue
+            sips -s format jpeg -s formatOptions 45 -Z 700 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "SCREENSHOT-BEGIN $(basename "${f%.png}")"
+            base64 -i "${f%.png}.jpg" | fold -w 1000
+            echo "SCREENSHOT-END"
+          done
+          if [ -f screenshots/manifest.json ]; then cat screenshots/manifest.json; fi
+
+      - name: Upload UI test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-screenshots
+          path: screenshots
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Delete the job's simulator
         if: always() && env.SIM_UDID != ''

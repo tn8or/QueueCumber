@@ -1,0 +1,227 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+import Feeds
+import Foundation
+import Observation
+import Playback
+import Refresh
+import Storage
+
+/// The app's state: the library, the player and the queue on screen.
+@MainActor
+@Observable
+final class AppModel {
+    let library: Library
+    let playback: PlaybackController
+    let engine: AVPlayerEngine
+
+    /// The queue, as episodes, in order.
+    private(set) var queue: [Episode] = []
+    private(set) var isRefreshing = false
+    /// A message for the user when something went wrong. Never contains a
+    /// feed address: private feeds carry their access token in it.
+    var problem: String?
+    /// What the last play request did; shown to UI tests only.
+    private(set) var debugStatus = ""
+
+    @ObservationIgnored private var showTitles: [String: String] = [:]
+    @ObservationIgnored private let refresher: FeedRefresher
+    @ObservationIgnored private let maintainer = QueueMaintainer()
+    @ObservationIgnored private var nowPlaying: NowPlayingCenter?
+    @ObservationIgnored private var interruptionObserver: (any NSObjectProtocol)?
+    @ObservationIgnored private var ticker: Task<Void, Never>?
+
+    init(library: Library? = nil) {
+        let library = library ?? Self.openLibrary()
+        let engine = AVPlayerEngine()
+        self.library = library
+        self.engine = engine
+        self.playback = PlaybackController(library: library, engine: engine)
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        self.refresher = FeedRefresher(source: FeedFetcher(appVersion: version))
+
+        AudioSession.configure()
+        nowPlaying = NowPlayingCenter(model: self)
+        interruptionObserver = AudioSession.observeInterruptions(
+            onBegan: { [weak self] in self?.pause() },
+            onEnded: { [weak self] shouldResume in if shouldResume { self?.resume() } }
+        )
+        playback.onQueueChange = { [weak self] in self?.afterPlaybackChange() }
+        reloadQueue()
+        startTicking()
+    }
+
+    /// The library database in Application Support, or an empty in-memory
+    /// one if it can't be opened (the problem is shown to the user).
+    private static func openLibrary() -> Library {
+        do {
+            let folder = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+            ).appendingPathComponent("Queuecumber", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            return try Library(path: folder.appendingPathComponent("library.sqlite").path)
+        } catch {
+            // Only reachable if the disk is full or the file is damaged.
+            return try! Library.inMemory()
+        }
+    }
+
+    // MARK: Library
+
+    func showTitle(_ podcastKey: String) -> String {
+        if let title = showTitles[podcastKey] { return title }
+        let title = (try? library.podcast(podcastKey)?.title) ?? nil
+        showTitles[podcastKey] = title
+        return title ?? ""
+    }
+
+    func reloadQueue() {
+        let entries = (try? library.queue()) ?? []
+        queue = entries.compactMap { try? library.episode($0.episodeKey) }
+    }
+
+    /// Adds a show by its feed address, fetches it and rebuilds the queue.
+    func subscribe(to address: String) async -> Bool {
+        do {
+            let key = try library.subscribe(to: address)
+            let outcome = try await refresher.refresh(key, library: library, policy: NetworkPolicy(wifiOnly: false))
+            if case let .failure(error)? = outcome {
+                problem = Self.describe(error)
+            }
+            try maintainer.rebuild(library: library)
+            reloadQueue()
+            return true
+        } catch is FeedURLError {
+            problem = String(localized: "That doesn't look like a podcast feed address.")
+        } catch {
+            problem = String(localized: "Couldn't add the show.")
+        }
+        return false
+    }
+
+    /// Checks every show for new episodes (all of them when `force`, as for
+    /// pull to refresh) and rebuilds the queue.
+    func refresh(force: Bool = false) async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        do {
+            _ = try await refresher.refreshAll(library: library, policy: NetworkPolicy(wifiOnly: false), force: force)
+            try maintainer.rebuild(library: library)
+        } catch {
+            problem = String(localized: "Couldn't refresh your shows.")
+        }
+        showTitles = [:]
+        reloadQueue()
+    }
+
+    private static func describe(_ error: FeedFetchError) -> String {
+        switch error {
+        case .insecureOnly: String(localized: "This show is not available securely.")
+        case .httpStatus(401), .httpStatus(403): String(localized: "The feed refused access. Check the address or login.")
+        case .httpStatus, .parse: String(localized: "The feed couldn't be read.")
+        case .network: String(localized: "No connection. The show will be checked again later.")
+        }
+    }
+
+    // MARK: Queue
+
+    /// Takes an episode out of the queue by hand.
+    func removeFromQueue(_ episodeKey: String) {
+        if let episode = queue.first(where: { $0.key == episodeKey }) {
+            try? library.record(ListeningEvent(
+                episodeKey: episode.key, podcastKey: episode.podcastKey, kind: .removedFromQueue, at: Date()
+            ))
+        }
+        try? library.removeFromQueue(episodeKey)
+        reloadQueue()
+    }
+
+    // MARK: Playback
+
+    func play(_ episodeKey: String) {
+        AudioSession.activate()
+        do {
+            try playback.play(episodeKey)
+            debugStatus = "played \(episodeKey) current=\(playback.current?.key ?? "nil") playing=\(playback.isPlaying)"
+        } catch {
+            debugStatus = "play failed: \(error)"
+            problem = String(localized: "Couldn't play the episode.")
+        }
+        afterPlaybackChange()
+    }
+
+    func resume() {
+        AudioSession.activate()
+        playback.resume()
+        afterPlaybackChange()
+    }
+
+    func pause() {
+        playback.pause()
+        afterPlaybackChange()
+    }
+
+    func togglePlayPause() {
+        playback.isPlaying ? pause() : resume()
+    }
+
+    func skipForward() {
+        playback.skipForward()
+        nowPlaying?.update()
+    }
+
+    func skipBack() {
+        playback.skipBack()
+        nowPlaying?.update()
+    }
+
+    func seek(to time: TimeInterval) {
+        playback.seek(to: time)
+        nowPlaying?.update()
+    }
+
+    func nextCommand() {
+        try? playback.nextCommand()
+        afterPlaybackChange()
+    }
+
+    func previousCommand() {
+        playback.previousCommand()
+        nowPlaying?.update()
+    }
+
+    func skipToNextEpisode() {
+        try? playback.skipToNextEpisode()
+        afterPlaybackChange()
+    }
+
+    func setSpeed(_ speed: Double) {
+        try? playback.setSpeed(speed)
+        nowPlaying?.update()
+    }
+
+    func setSleepTimer(_ timer: SleepTimer?) {
+        playback.setSleepTimer(timer)
+    }
+
+    private func afterPlaybackChange() {
+        reloadQueue()
+        nowPlaying?.update()
+    }
+
+    /// Every 5 seconds: save the position, check for "played", run the sleep
+    /// timer, and keep the queue and lock screen current.
+    private func startTicking() {
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(5))
+                guard let self else { return }
+                try? self.playback.tick()
+                self.nowPlaying?.update()
+            }
+        }
+    }
+}

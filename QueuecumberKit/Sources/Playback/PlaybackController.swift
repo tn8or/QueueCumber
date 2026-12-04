@@ -36,6 +36,10 @@ public struct PlaybackSettings: Equatable, Sendable {
     /// An episode counts as played within its last `completionTail`
     /// seconds, or past `completionFraction` of its length.
     public var completionTail: TimeInterval = 120
+    /// The tail rule only applies to episodes longer than this; shorter
+    /// ones (trailers, bonus bits) would otherwise count as played the
+    /// moment they start. They use `completionFraction` alone.
+    public var completionTailMinimumLength: TimeInterval = 10 * 60
     public var completionFraction: Double = 0.9
 
     public init() {}
@@ -59,6 +63,10 @@ public final class PlaybackController {
     public private(set) var speed: Double = 1
     public private(set) var sleepTimer: SleepTimer?
     public var settings: PlaybackSettings
+    /// Called whenever the controller takes an episode out of the queue or
+    /// moves to another episode on its own (for example when one ends), so
+    /// the app can refresh what it shows.
+    @ObservationIgnored public var onQueueChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let engine: any PlayerEngine
@@ -198,6 +206,7 @@ public final class PlaybackController {
         }
         try library.removeFromQueue(episode.key)
         try advance(autoplay: true)
+        onQueueChange?()
     }
 
     // MARK: Speed and sleep
@@ -242,7 +251,8 @@ public final class PlaybackController {
     private func isPastCompletionPoint() -> Bool {
         guard let duration = engine.duration, duration > 0 else { return false }
         let time = engine.currentTime
-        return duration - time <= settings.completionTail || time / duration >= settings.completionFraction
+        let inTail = duration > settings.completionTailMinimumLength && duration - time <= settings.completionTail
+        return inTail || time / duration >= settings.completionFraction
     }
 
     /// Marks the episode played and takes it out of the queue, once per play.
@@ -254,6 +264,7 @@ public final class PlaybackController {
             position: engine.currentTime
         ))
         try library.removeFromQueue(episode.key)
+        onQueueChange?()
     }
 
     private func handleFinish() {
@@ -262,6 +273,7 @@ public final class PlaybackController {
         let stopHere = sleepTimer == .endOfEpisode
         if stopHere { setSleepTimer(nil) }
         try? advance(autoplay: settings.autoplay && !stopHere)
+        onQueueChange?()
     }
 
     /// Moves on from the current episode: the next in the queue, playing or
