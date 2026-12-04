@@ -10,8 +10,9 @@ import Storage
 /// to delete, and hands transfers to a background `URLSession`, so they
 /// carry on while the app is suspended or closed.
 ///
-/// Automatic downloads wait for Wi-Fi (no cellular, no Low Data Mode);
-/// ones you start by hand use any connection.
+/// With "Wi-Fi only" on (the default), automatic downloads wait for Wi-Fi
+/// (no cellular, no Low Data Mode); ones you start by hand use any
+/// connection.
 final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let sessionIdentifier = "dk.queuecumber.downloads"
 
@@ -65,10 +66,15 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
                 try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
             }
         }
-        await reconcile()
+        await reconcile(wifiOnly: settings.wifiOnly)
     }
 
-    private func reconcile() async {
+    /// Deletes a downloaded file by name.
+    func deleteFile(_ name: String) {
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+    }
+
+    private func reconcile(wifiOnly: Bool) async {
         var running: [String: URLSessionTask] = [:]
         for task in await session.allTasks where task.state == .running || task.state == .suspended {
             if let key = task.taskDescription { running[key] = task }
@@ -80,11 +86,11 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
         }
         let byKey = Dictionary(records.map { ($0.episodeKey, $0) }, uniquingKeysWith: { first, _ in first })
         for key in actions.start {
-            if let record = byKey[key] { start(record) }
+            if let record = byKey[key] { start(record, wifiOnly: wifiOnly) }
         }
     }
 
-    private func start(_ record: DownloadRecord) {
+    private func start(_ record: DownloadRecord, wifiOnly: Bool) {
         guard let episode = try? library.episode(record.episodeKey),
               let url = Self.secure(episode.enclosureURL)
         else {
@@ -93,7 +99,7 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
         }
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let anyNetwork = record.origin == .manual
+        let anyNetwork = record.origin == .manual || !wifiOnly
         request.allowsExpensiveNetworkAccess = anyNetwork
         request.allowsConstrainedNetworkAccess = anyNetwork
         request.allowsCellularAccess = anyNetwork

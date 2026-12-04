@@ -33,9 +33,9 @@ struct MiniPlayer: View {
             Button {
                 model.skipBack()
             } label: {
-                Image(systemName: "gobackward.15")
+                Image(systemName: "gobackward.\(Int(model.playbackSettings.skipBack))")
             }
-            .accessibilityLabel("Back 15 seconds")
+            .accessibilityLabel("Back \(Int(model.playbackSettings.skipBack)) seconds")
             .disabled(model.playback.current == nil)
 
             Button {

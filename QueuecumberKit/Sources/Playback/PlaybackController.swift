@@ -25,7 +25,7 @@ public protocol PlayerEngine: AnyObject {
 }
 
 /// User settings for playback (device-local).
-public struct PlaybackSettings: Equatable, Sendable {
+public struct PlaybackSettings: Codable, Equatable, Sendable {
     /// Start the next episode in the queue when one ends. Off by default.
     public var autoplay = false
     public var skipBack: TimeInterval = 15

@@ -90,4 +90,42 @@ final class PlaybackUITests: XCTestCase {
         XCTAssertTrue(episodeRow(2).exists)
         screenshot("06 Queue after")
     }
+
+    func testBrowsingLatestAndLibrary() {
+        XCTAssertTrue(episodeRow(0).waitForExistence(timeout: 10))
+
+        // Latest: every episode, newest first.
+        app.tabBars.buttons["Latest"].tap()
+        let latestFirst = app.buttons["latest-uitest-0"]
+        XCTAssertTrue(latestFirst.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["latest-uitest-2"].exists)
+        screenshot("07 Latest")
+
+        // Long press: the episode menu.
+        latestFirst.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["Play Next"].waitForExistence(timeout: 5))
+        screenshot("08 Episode menu")
+        app.buttons["Mark as Played"].tap()
+
+        // Marked played, it leaves Up Next.
+        app.tabBars.buttons["Up Next"].tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: episodeRow(0))
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed)
+
+        // Library: the show and its page.
+        app.tabBars.buttons["Library"].tap()
+        let show = app.buttons["show-Test Show"]
+        XCTAssertTrue(show.waitForExistence(timeout: 5))
+        screenshot("09 Library")
+        show.tap()
+        XCTAssertTrue(app.staticTexts["Episodes"].waitForExistence(timeout: 5) || app.buttons["Unsubscribe"].exists)
+        screenshot("10 Show")
+
+        // Settings.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["library.settings"].tap()
+        XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
+        screenshot("11 Settings")
+        app.buttons["settings.done"].tap()
+    }
 }
