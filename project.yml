@@ -58,8 +58,12 @@ targets:
           - fetch
         BGTaskSchedulerPermittedIdentifiers:
           - dk.queuecumber.refresh
+        # Landscape is only allowed while a video plays (OrientationLock.swift);
+        # the app is otherwise portrait.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         ITSAppUsesNonExemptEncryption: false
     settings:
       base:

@@ -16,14 +16,26 @@ struct AddShowView: View {
     @State private var adding = false
     @State private var importing = false
     @State private var result: String?
+    @FocusState private var editing: Bool
 
     private var addresses: [String] { FeedListImport.addresses(in: text) }
 
     var body: some View {
         NavigationStack {
             Form {
+                // Messages first, so the keyboard can't hide them.
+                if let result {
+                    Section { Text(result) }
+                }
+                if let problem = model.problem {
+                    Section {
+                        Text(problem).foregroundStyle(.red)
+                    }
+                }
+
                 Section {
                     TextField("Feed address", text: $text, axis: .vertical)
+                        .focused($editing)
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -37,15 +49,6 @@ struct AddShowView: View {
                     Button("Import OPML File…", systemImage: "square.and.arrow.down") { importing = true }
                 } footer: {
                     Text("Most podcast apps can export your subscriptions as an OPML file.")
-                }
-
-                if let result {
-                    Section { Text(result) }
-                }
-                if let problem = model.problem {
-                    Section {
-                        Text(problem).foregroundStyle(.red)
-                    }
                 }
             }
             .navigationTitle("Add Shows")
@@ -70,6 +73,7 @@ struct AddShowView: View {
     }
 
     private func add() {
+        editing = false
         let found = addresses
         if found.count > 1 {
             addMany(found)
@@ -104,16 +108,21 @@ struct AddShowView: View {
     }
 
     private func addMany(_ found: [String]) {
+        editing = false
         Task {
             adding = true
             model.problem = nil
             result = String(localized: "Adding \(found.count) shows…")
             let outcome = await model.subscribeAll(found)
             adding = false
-            if outcome.failed == 0 && model.problem == nil {
+            if outcome.added > 0 {
+                // Done: what didn't work is shown in the banner on Up Next.
+                if outcome.failed > 0 && model.problem == nil {
+                    model.problem = String(localized: "Added \(outcome.added) shows. \(outcome.failed) couldn't be added or fetched yet; added ones are tried again on the next refresh.")
+                }
                 dismiss()
             } else {
-                result = String(localized: "Added \(outcome.added) of \(found.count) shows. \(outcome.failed) couldn't be added or fetched; any that were added stay in your Library and are tried again later.")
+                result = String(localized: "None of the \(found.count) shows could be added.")
             }
         }
     }
