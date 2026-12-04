@@ -118,11 +118,23 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
         // Join the shared queue if there is one; otherwise this device's
         // queue becomes it.
         let id = CloudRecords.recordID(.sharedQueue, SyncRecordType.sharedQueueID)
-        if let record = try? await container.privateCloudDatabase.record(for: id) {
-            apply(record)
-            onRemoteChange()
-        } else {
-            try? library.queueEverythingForSync()
+        for attempt in 0..<5 {
+            do {
+                let record = try await container.privateCloudDatabase.record(for: id)
+                apply(record)
+                onRemoteChange()
+                return
+            } catch let error as CKError where error.code == .unknownItem || error.code == .zoneNotFound {
+                // No shared queue yet: this device's becomes it. It's dated
+                // long ago, so one that turns up meanwhile still wins.
+                try? library.queueSharedQueueForSync()
+                return
+            } catch {
+                // Offline or iCloud busy: don't guess, try again.
+                state.withLock { $0.lastError = error.localizedDescription }
+                try? await Task.sleep(for: .seconds(10 << attempt))
+                guard state.withLock({ $0.shareQueue && $0.engine != nil }) else { return }
+            }
         }
     }
 

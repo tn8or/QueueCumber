@@ -69,6 +69,14 @@ extension Library {
         }
     }
 
+    /// Queues the queue for sending as the shared one, dated long ago so a
+    /// shared queue already in iCloud wins over it.
+    public func queueSharedQueueForSync() throws {
+        try db.write { db in
+            try Self.note(db, .sharedQueue, SyncRecordType.sharedQueueID, at: Date(timeIntervalSince1970: 0))
+        }
+    }
+
     // MARK: Receiving
 
     /// Applies a record from another device. Returns false when this device
