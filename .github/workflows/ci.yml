@@ -56,9 +56,6 @@ jobs:
           # A runner service on a self-hosted Mac may start without Homebrew on its PATH.
           if [ -d /opt/homebrew/bin ]; then echo /opt/homebrew/bin >> "$GITHUB_PATH"; fi
 
-      # On GitHub-hosted runners, caches are written by main only and read
-      # by every PR, so a run starts from main's build products (GRDB,
-      # package checkouts) without each PR uploading its own copy.
       - name: Choose build folders
         run: |
           if [ "$RUNNER_ENVIRONMENT" = "self-hosted" ]; then
@@ -66,20 +63,11 @@ jobs:
             # folder per runner so two runners on one Mac don't clash.
             BUILD="$HOME/Library/Caches/queuecumber-ci/$RUNNER_NAME"
           else
+            # Fork PRs on a GitHub-hosted runner build from scratch.
             BUILD="$GITHUB_WORKSPACE/.ci-build"
           fi
           mkdir -p "$BUILD"
           echo "BUILD_DIR=$BUILD" >> "$GITHUB_ENV"
-
-      - name: Restore build caches
-        if: runner.environment == 'github-hosted'
-        uses: actions/cache/restore@v4
-        with:
-          path: .ci-build
-          key: build-${{ steps.xcode.outputs.version }}-${{ hashFiles('QueuecumberKit/Package.swift', 'project.yml') }}-${{ github.sha }}
-          restore-keys: |
-            build-${{ steps.xcode.outputs.version }}-${{ hashFiles('QueuecumberKit/Package.swift', 'project.yml') }}-
-            build-${{ steps.xcode.outputs.version }}-
 
       - name: Test QueuecumberKit
         run: swift test --package-path QueuecumberKit --scratch-path "$BUILD_DIR/swiftpm"
@@ -122,13 +110,6 @@ jobs:
             -scheme Queuecumber \
             -destination "id=$SIM_UDID" \
             CODE_SIGNING_ALLOWED=NO
-
-      - name: Save build caches
-        if: runner.environment == 'github-hosted' && github.ref == 'refs/heads/main' && success()
-        uses: actions/cache/save@v4
-        with:
-          path: .ci-build
-          key: build-${{ steps.xcode.outputs.version }}-${{ hashFiles('QueuecumberKit/Package.swift', 'project.yml') }}-${{ github.sha }}
 
       - name: Delete the job's simulator
         if: always() && env.SIM_UDID != ''
