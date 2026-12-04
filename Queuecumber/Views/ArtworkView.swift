@@ -47,8 +47,10 @@ struct ArtworkView: View {
             return
         }
         image = nil
-        if let file = await model.artwork.file(for: url) {
-            image = UIImage(contentsOfFile: file.path)
-        }
+        let file = await model.artwork.file(for: url)
+        // The view may have moved on to another address while this one
+        // downloaded; a late result must not replace the newer image.
+        guard !Task.isCancelled, let file else { return }
+        image = UIImage(contentsOfFile: file.path)
     }
 }
