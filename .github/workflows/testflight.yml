@@ -66,50 +66,24 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY"
           echo "ASC_KEY_PATH=$KEY" >> "$GITHUB_ENV"
 
-      - name: Use the signing keychain
-        # See ci/signing-keychain.sh. The user's default keychain is switched
-        # only while xcodebuild archives and exports, and put back after each.
-        run: ci/signing-keychain.sh use
-
       - name: Archive
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           # Each run gets a higher build number than the last.
           BUILD_NUMBER=$((100 + GITHUB_RUN_NUMBER))
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
-          # Archived ad-hoc signed, as Xcode Cloud does: no development
-          # certificate or profile is needed on this Mac. The export below
-          # signs it for the App Store with cloud signing.
-          archive() {
+          # Archived unsigned: no development certificate or profile is
+          # needed on this Mac. The export below signs it for the App Store
+          # with cloud signing. (The app has no entitlements file yet; when
+          # it gets one, they must be put back before export, as an unsigned
+          # archive carries none.)
           xcodebuild archive \
             -project Queuecumber.xcodeproj \
             -scheme Queuecumber \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/Queuecumber.xcarchive" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY=- \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            PROVISIONING_PROFILE_SPECIFIER= \
+            CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
-          }
-          trap 'ci/signing-keychain.sh restore' EXIT
-          LOG="$RUNNER_TEMP/archive.log"
-          set -o pipefail
-          if ! archive 2>&1 | tee "$LOG"; then
-            # On the first run Xcode has just created the development key and
-            # codesign may not be allowed to use it yet. Only that failure is
-            # retried, once; anything else fails straight away.
-            if grep -qE "User interaction is not allowed|errSecInternalComponent" "$LOG"; then
-              echo "::notice::Keychain access was refused; allowing codesign to use the new key and retrying once."
-              ci/signing-keychain.sh allow-codesign
-              archive
-            else
-              exit 1
-            fi
-          fi
 
       - name: Upload to TestFlight
         env:
