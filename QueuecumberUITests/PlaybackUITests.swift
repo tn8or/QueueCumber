@@ -171,8 +171,8 @@ final class PlaybackUITests: XCTestCase {
         // Outside the player the app stays upright.
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        let window = app.windows.firstMatch.frame
-        XCTAssertGreaterThan(window.height, window.width)
+        let upright = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(upright.height, upright.width)
         XCUIDevice.shared.orientation = .portrait
     }
 }
