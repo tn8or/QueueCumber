@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "Feeds", targets: ["Feeds"]),
         .library(name: "Storage", targets: ["Storage"]),
         .library(name: "Downloads", targets: ["Downloads"]),
+        .library(name: "Refresh", targets: ["Refresh"]),
         .library(name: "Queue", targets: ["Queue"]),
     ],
     dependencies: [
@@ -27,6 +28,10 @@ let package = Package(
         .target(
             name: "Downloads",
             dependencies: ["Storage"]
+        ),
+        .target(
+            name: "Refresh",
+            dependencies: ["Feeds", "Storage"]
         ),
         .target(name: "Queue"),
         .testTarget(
@@ -45,6 +50,10 @@ let package = Package(
         .testTarget(
             name: "DownloadsTests",
             dependencies: ["Downloads", "Storage", "Feeds"]
+        ),
+        .testTarget(
+            name: "RefreshTests",
+            dependencies: ["Refresh", "Storage", "Feeds"]
         ),
     ]
 )
