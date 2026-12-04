@@ -36,6 +36,10 @@ public struct PlaybackSettings: Equatable, Sendable {
     /// An episode counts as played within its last `completionTail`
     /// seconds, or past `completionFraction` of its length.
     public var completionTail: TimeInterval = 120
+    /// The tail rule only applies to episodes longer than this; shorter
+    /// ones (trailers, bonus bits) would otherwise count as played the
+    /// moment they start. They use `completionFraction` alone.
+    public var completionTailMinimumLength: TimeInterval = 10 * 60
     public var completionFraction: Double = 0.9
 
     public init() {}
@@ -242,7 +246,8 @@ public final class PlaybackController {
     private func isPastCompletionPoint() -> Bool {
         guard let duration = engine.duration, duration > 0 else { return false }
         let time = engine.currentTime
-        return duration - time <= settings.completionTail || time / duration >= settings.completionFraction
+        let inTail = duration > settings.completionTailMinimumLength && duration - time <= settings.completionTail
+        return inTail || time / duration >= settings.completionFraction
     }
 
     /// Marks the episode played and takes it out of the queue, once per play.

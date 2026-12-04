@@ -163,6 +163,16 @@ struct PlaybackControllerTests {
         #expect(try library.queue().map(\.episodeKey).contains(keys[0]) == !played)
     }
 
+    @Test(arguments: [(30.0, false), (100.0, false), (108.0, true)])
+    func shortEpisodesOnlyCountAt90Percent(position: Double, played: Bool) throws {
+        let player = controller()
+        try player.play(keys[0])
+        engine.duration = 120
+        engine.currentTime = position
+        try player.tick()
+        #expect((try library.playState(keys[0])?.completedAt != nil) == played)
+    }
+
     @Test func playedOnlyOncePerPlay() throws {
         let player = controller()
         try player.play(keys[0])

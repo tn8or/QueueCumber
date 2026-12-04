@@ -36,7 +36,7 @@ The app target holds SwiftUI views, the player, and the CarPlay scene.
 - Playback logic lives in the `Playback` module (`PlaybackController`), behind a small `PlayerEngine` protocol, so it's tested without a device and shared by iPhone, iPad and Apple TV. Defaults:
   - **autoplay off**: when an episode ends, the next one in the queue is loaded but waits;
   - back **15 s**, forward **30 s**; headphone/car/lock-screen next and previous skip time, or (a setting) episodes;
-  - an episode counts as **played** in its last **120 s** or past **90 %**. It then leaves the queue and starts from the top next time.
+  - an episode counts as **played** in its last **120 s** (episodes over 10 minutes) or past **90 %**. It then leaves the queue and starts from the top next time.
 - Audio goes through an audio-processing tap from the start, so silence trimming and volume levelling can be added later without rebuilding the player.
 
 The feed parser is our own, built on Foundation's `XMLParser`, rather than a third-party feed library.
