@@ -91,8 +91,16 @@ extension Library {
         }
     }
 
-    /// Takes an episode out of the queue and closes the gap.
+    /// Takes an episode out of the queue and closes the gap, in one
+    /// transaction so a concurrent queue change isn't overwritten.
     public func removeFromQueue(_ episodeKey: String) throws {
-        try setQueue(try queue().map(\.episodeKey).filter { $0 != episodeKey })
+        try db.write { db in
+            guard let entry = try QueueEntry.fetchOne(db, key: episodeKey) else { return }
+            try entry.delete(db)
+            try db.execute(
+                sql: "UPDATE queueEntry SET position = position - 1 WHERE position > ?",
+                arguments: [entry.position]
+            )
+        }
     }
 }

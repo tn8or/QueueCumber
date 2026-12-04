@@ -61,4 +61,15 @@ struct PlaybackStorageTests {
         #expect(try library.queue().map(\.episodeKey) == ["a", "c"])
         #expect(try library.queue().map(\.position) == [0, 1])
     }
+
+    @Test func removeFromQueueKeepsOtherEntriesOriginAndIgnoresUnknownKeys() throws {
+        let library = try Library.inMemory()
+        try library.setQueue(["a", "b"], newOrigin: .manual)
+        try library.setQueue(["a", "b", "c"])
+        try library.removeFromQueue("a")
+        try library.removeFromQueue("zzz")
+        let queue = try library.queue()
+        #expect(queue.map(\.episodeKey) == ["b", "c"])
+        #expect(queue.map(\.origin) == [.manual, .auto])
+    }
 }
