@@ -48,6 +48,7 @@ final class AppModel {
             onBegan: { [weak self] in self?.pause() },
             onEnded: { [weak self] shouldResume in if shouldResume { self?.resume() } }
         )
+        playback.onQueueChange = { [weak self] in self?.afterPlaybackChange() }
         reloadQueue()
         startTicking()
     }
@@ -218,11 +219,7 @@ final class AppModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(5))
                 guard let self else { return }
-                let before = self.playback.current?.key
                 try? self.playback.tick()
-                if self.playback.current?.key != before || self.playback.isPlaying {
-                    self.reloadQueue()
-                }
                 self.nowPlaying?.update()
             }
         }

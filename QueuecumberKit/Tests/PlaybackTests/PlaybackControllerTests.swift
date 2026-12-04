@@ -195,6 +195,17 @@ struct PlaybackControllerTests {
         #expect(try library.playState(keys[0])?.completedAt != nil)
     }
 
+    @Test func reportsQueueChangesWhenAnEpisodeEndsOnItsOwn() throws {
+        let player = controller()
+        var changes = 0
+        player.onQueueChange = { changes += 1 }
+        try player.play(keys[0])
+        engine.duration = 3600
+        engine.finish()
+        #expect(changes >= 1)
+        #expect(try library.queue().map(\.episodeKey) == [keys[1], keys[2]])
+    }
+
     @Test func autoplayStartsTheNextEpisode() throws {
         let player = controller { $0.autoplay = true }
         try player.play(keys[0])

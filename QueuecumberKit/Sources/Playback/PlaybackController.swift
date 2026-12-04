@@ -63,6 +63,10 @@ public final class PlaybackController {
     public private(set) var speed: Double = 1
     public private(set) var sleepTimer: SleepTimer?
     public var settings: PlaybackSettings
+    /// Called whenever the controller takes an episode out of the queue or
+    /// moves to another episode on its own (for example when one ends), so
+    /// the app can refresh what it shows.
+    @ObservationIgnored public var onQueueChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let engine: any PlayerEngine
@@ -202,6 +206,7 @@ public final class PlaybackController {
         }
         try library.removeFromQueue(episode.key)
         try advance(autoplay: true)
+        onQueueChange?()
     }
 
     // MARK: Speed and sleep
@@ -259,6 +264,7 @@ public final class PlaybackController {
             position: engine.currentTime
         ))
         try library.removeFromQueue(episode.key)
+        onQueueChange?()
     }
 
     private func handleFinish() {
@@ -267,6 +273,7 @@ public final class PlaybackController {
         let stopHere = sleepTimer == .endOfEpisode
         if stopHere { setSleepTimer(nil) }
         try? advance(autoplay: settings.autoplay && !stopHere)
+        onQueueChange?()
     }
 
     /// Moves on from the current episode: the next in the queue, playing or
