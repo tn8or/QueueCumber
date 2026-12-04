@@ -112,7 +112,7 @@ Starting values, to be tuned with real listening:
 - a started episode gets +2, so it stays near the top;
 - finished, skipped and removed episodes leave the queue; the queue holds at most 50 entries, plus anything placed by hand.
 
-The queue is rebuilt (`QueueMaintainer`) after a refresh and when the history changes, in one transaction. Candidates are the newest **3** unplayed episodes of each subscribed show from the last **90 days**, plus anything started or placed by hand, so a show with a long back catalogue doesn't flood the queue.
+`QueueMaintainer` rebuilds the queue in one transaction; the app runs it after each refresh and after adding a show. Candidates are the newest **3** unplayed episodes of each subscribed show from the last **90 days**, plus anything started or placed by hand, so a show with a long back catalogue doesn't flood the queue.
 
 Serial shows (`itunes:type` serial) aren't handled yet; that needs the parser to read the tag.
 

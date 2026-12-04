@@ -146,7 +146,12 @@ extension Library {
                   AND COALESCE(episode.publishedAt, episode.firstSeenAt) >= ?
                 """, arguments: [cutoff])
             let extraKeys = Set(queue.map(\.episodeKey) + started).subtracting(recent.map(\.key))
-            let extra = extraKeys.isEmpty ? [] : try Episode.fetchAll(db, keys: Array(extraKeys))
+            // Queued or started episodes of a show the user has left go too;
+            // only ones placed by hand stay.
+            let manualKeys = Set(queue.filter { $0.origin == .manual }.map(\.episodeKey))
+            let leftShows = Set(try String.fetchAll(db, sql: "SELECT key FROM podcast WHERE unsubscribedAt IS NOT NULL"))
+            let extra = (extraKeys.isEmpty ? [] : try Episode.fetchAll(db, keys: Array(extraKeys)))
+                .filter { !leftShows.contains($0.podcastKey) || manualKeys.contains($0.key) }
             let history = try ListeningEvent.filter(Column("at") >= historySince).order(Column("at")).fetchAll(db)
 
             let order = try build(QueueInputs(candidates: recent + extra, playStates: states, history: history, queue: queue))

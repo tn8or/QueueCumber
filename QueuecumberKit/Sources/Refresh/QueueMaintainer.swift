@@ -61,7 +61,9 @@ public struct QueueMaintainer: Sendable {
             guard let kind = ListeningSignal.Kind(rawValue: event.kind.rawValue) else { return nil }
             return ListeningSignal(episodeKey: event.episodeKey, podcastKey: event.podcastKey, kind: kind, at: event.at)
         }
-        let manual = inputs.queue.filter { $0.origin == .manual }
+        // A finished episode leaves the queue even if it was placed by hand.
+        let manual = inputs.queue
+            .filter { $0.origin == .manual && inputs.playStates[$0.episodeKey]?.completedAt == nil }
             .map { ManualPlacement(episodeKey: $0.episodeKey, position: $0.position) }
 
         return ranker.rank(candidates: candidates, history: history, manual: manual, now: now).map(\.episodeKey)
