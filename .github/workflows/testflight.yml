@@ -68,7 +68,7 @@ jobs:
 
       - name: Use the signing keychain
         # See ci/signing-keychain.sh. The user's default keychain is switched
-        # only for the archive below and put back straight after it.
+        # only while xcodebuild archives and exports, and put back after each.
         run: ci/signing-keychain.sh use
 
       - name: Archive
@@ -113,6 +113,10 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: |
+          # Exporting may create or fetch a signing identity too, so it gets
+          # the same keychain, restored straight after.
+          ci/signing-keychain.sh use
+          trap 'ci/signing-keychain.sh restore' EXIT
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Queuecumber.xcarchive" \
             -exportOptionsPlist ci/ExportOptions.plist \
