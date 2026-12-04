@@ -11,9 +11,31 @@ struct NowPlayingView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
     static let speeds: [Double] = [0.8, 1.0, 1.2, 1.5, 1.75, 2.0, 2.5, 3.0]
 
+    private var showsVideo: Bool { model.playback.current?.isVideo == true }
+
     var body: some View {
+        Group {
+            if showsVideo && verticalSizeClass == .compact {
+                // Phone turned sideways: just the picture, edge to edge.
+                VideoPlayer(player: model.engine.player)
+                    .ignoresSafeArea()
+                    .background(.black)
+                    .statusBarHidden()
+                    .accessibilityIdentifier("nowPlaying.fullScreenVideo")
+            } else {
+                player
+            }
+        }
+        .onAppear { OrientationLock.allowLandscape(showsVideo) }
+        .onChange(of: showsVideo) { _, video in OrientationLock.allowLandscape(video) }
+        .onDisappear { OrientationLock.allowLandscape(false) }
+    }
+
+    private var player: some View {
         NavigationStack {
             VStack(spacing: 24) {
                 if let episode = model.playback.current {
