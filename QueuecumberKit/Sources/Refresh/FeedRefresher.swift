@@ -80,17 +80,23 @@ public struct FeedRefresher: Sendable {
     }
 
     /// Refreshes every subscription that is due (all of them when `force`,
-    /// as for pull to refresh).
+    /// as for pull to refresh). With `only`, just those shows, due or not
+    /// (for example the ones an import just added).
     public func refreshAll(
         library: Library,
         policy: NetworkPolicy,
         force: Bool = false,
+        only keys: Set<String>? = nil,
         now: () -> Date = { Date() }
     ) async throws -> RefreshSummary {
         var summary = RefreshSummary()
         var due: [Podcast] = []
         let start = now()
         for podcast in try library.subscriptions() {
+            if let keys {
+                if keys.contains(podcast.key) { due.append(podcast) }
+                continue
+            }
             let newest = try library.episodes(of: podcast.key).first?.publishedAt
             if force || schedule.isDue(podcast, newestEpisode: newest, now: start) {
                 due.append(podcast)
