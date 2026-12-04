@@ -31,14 +31,25 @@ public struct ParsedEpisode: Equatable, Sendable {
     public var duration: TimeInterval?
     public var enclosure: Enclosure
     public var summary: String?
+    /// The episode's own `<itunes:image>`, when it has one.
+    public var artworkURL: URL?
 
-    public init(guid: String, title: String, publishedAt: Date?, duration: TimeInterval?, enclosure: Enclosure, summary: String?) {
+    public init(
+        guid: String,
+        title: String,
+        publishedAt: Date?,
+        duration: TimeInterval?,
+        enclosure: Enclosure,
+        summary: String?,
+        artworkURL: URL? = nil
+    ) {
         self.guid = guid
         self.title = title
         self.publishedAt = publishedAt
         self.duration = duration
         self.enclosure = enclosure
         self.summary = summary
+        self.artworkURL = artworkURL
     }
 }
 

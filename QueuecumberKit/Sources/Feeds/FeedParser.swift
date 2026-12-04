@@ -60,6 +60,7 @@ private final class RSSDelegate: NSObject, XMLParserDelegate {
         var enclosure: Enclosure?
         var description: String?
         var itunesSummary: String?
+        var artworkURL: URL?
     }
 
     func feed() -> ParsedFeed? {
@@ -107,8 +108,13 @@ private final class RSSDelegate: NSObject, XMLParserDelegate {
                     mimeType: attributes["type"]
                 )
             }
-        case "itunes:image" where item == nil:
-            if let href = attributes["href"] { artworkURL = URL(string: href) }
+        case "itunes:image":
+            let url = attributes["href"].flatMap { URL(string: $0.trimmingCharacters(in: .whitespaces)) }
+            if item != nil {
+                item?.artworkURL = url
+            } else if let url {
+                artworkURL = url
+            }
         default:
             break
         }
@@ -175,7 +181,8 @@ private final class RSSDelegate: NSObject, XMLParserDelegate {
                 publishedAt: built.pubDate.flatMap(dates.parse),
                 duration: built.duration.flatMap(ITunesDuration.parse),
                 enclosure: enclosure,
-                summary: built.description ?? built.itunesSummary
+                summary: built.description ?? built.itunesSummary,
+                artworkURL: built.artworkURL
             )
         )
     }

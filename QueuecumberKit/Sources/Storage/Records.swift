@@ -97,6 +97,8 @@ public struct Episode: Codable, Equatable, Sendable, FetchableRecord, Persistabl
     public var isVideo: Bool
     public var summary: String?
     public var firstSeenAt: Date
+    /// The episode's own artwork; the show's is used when this is nil.
+    public var artworkURL: URL?
 
     public init(
         key: String,
@@ -110,7 +112,8 @@ public struct Episode: Codable, Equatable, Sendable, FetchableRecord, Persistabl
         mimeType: String? = nil,
         isVideo: Bool = false,
         summary: String? = nil,
-        firstSeenAt: Date
+        firstSeenAt: Date,
+        artworkURL: URL? = nil
     ) {
         self.key = key
         self.podcastKey = podcastKey
@@ -124,6 +127,7 @@ public struct Episode: Codable, Equatable, Sendable, FetchableRecord, Persistabl
         self.isVideo = isVideo
         self.summary = summary
         self.firstSeenAt = firstSeenAt
+        self.artworkURL = artworkURL
     }
 }
 

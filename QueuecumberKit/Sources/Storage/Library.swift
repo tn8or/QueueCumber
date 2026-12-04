@@ -129,7 +129,8 @@ public final class Library: Sendable {
                     mimeType: parsed.enclosure.mimeType,
                     isVideo: parsed.enclosure.isVideo,
                     summary: parsed.summary,
-                    firstSeenAt: firstSeen
+                    firstSeenAt: firstSeen,
+                    artworkURL: parsed.artworkURL
                 ).save(db)
             }
         }

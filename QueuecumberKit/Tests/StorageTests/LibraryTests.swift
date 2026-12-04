@@ -54,6 +54,17 @@ struct LibraryTests {
         #expect(try library.episodes(of: key).map(\.title) == ["Brine", "Slicing"])
     }
 
+    @Test func episodeArtworkIsStored() throws {
+        let library = try Library.inMemory()
+        let key = try library.subscribe(to: "https://example.com/feed", now: now)
+        var parsed = feed(titles: ["Brine", "Slicing"])
+        parsed.episodes[0].artworkURL = URL(string: "https://example.com/brine.jpg")
+        try library.apply(.updated(parsed, Validators(), movedTo: nil), to: key, now: now)
+
+        let episodes = try library.episodes(of: key)
+        #expect(episodes.map(\.artworkURL) == [URL(string: "https://example.com/brine.jpg"), nil])
+    }
+
     @Test func reapplyingKeepsFirstSeenAndUpdatesTitles() throws {
         let library = try Library.inMemory()
         let key = try library.subscribe(to: "https://example.com/feed", now: now)
