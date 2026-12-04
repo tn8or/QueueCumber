@@ -22,10 +22,10 @@ struct NowPlayingView: View {
                             .aspectRatio(16 / 9, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
                     } else {
-                        Image(systemName: "waveform")
-                            .font(.system(size: 80))
-                            .foregroundStyle(.tint)
-                            .frame(maxWidth: .infinity, minHeight: 200)
+                        ArtworkView(url: model.artworkURL(for: episode), cornerRadius: 16)
+                            .frame(maxWidth: 320)
+                            .frame(maxWidth: .infinity)
+                            .shadow(radius: 8, y: 4)
                     }
 
                     VStack(spacing: 4) {

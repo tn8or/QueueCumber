@@ -23,6 +23,7 @@ One local Swift package, `QueuecumberKit`, holds everything that isn't UI, so it
 | `Queue` | Ranking and queue maintenance (pure functions over records) |
 | `Playback` | `PlaybackController` over a `PlayerEngine` protocol: position, played state, speed, sleep timer, listening events |
 | `Downloads` | Background `URLSession`, download policy, storage cap, cleanup |
+| `Artwork` | Show and episode artwork: fetched once over https, scaled to 1000 px, kept as JPEG in the Caches folder |
 | `Sync` | `CKSyncEngine` mapping between local records and CloudKit |
 | `Search` | Podcast Index / Apple search clients (POD-11) |
 | `Import` | Shortcut hand-off and OPML import/export (POD-2) |
@@ -139,7 +140,7 @@ So every download has a cleanup path.
 
 ## Network calls (for the privacy policy)
 
-1. The feeds and episode files the user subscribes to, fetched directly from their hosts.
+1. The feeds, episode files and artwork of the shows the user subscribes to, fetched directly from their hosts. Artwork may sit on a different host than the feed (often an image CDN). It is fetched like feeds: https only (http addresses are tried as https), no cookies, no cache, the same User-Agent, and never with the feed's login. An episode's own artwork is used when it has one, otherwise the show's.
 2. Search queries to the chosen provider (POD-9).
 3. The user's own iCloud private database, if sync is enabled.
 

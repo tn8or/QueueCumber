@@ -2,6 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import Artwork
 import Feeds
 import Foundation
 import Observation
@@ -16,6 +17,7 @@ final class AppModel {
     let library: Library
     let playback: PlaybackController
     let engine: AVPlayerEngine
+    let artwork: ArtworkStore
 
     /// The queue, as episodes, in order.
     private(set) var queue: [Episode] = []
@@ -27,19 +29,25 @@ final class AppModel {
     private(set) var debugStatus = ""
 
     @ObservationIgnored private var showTitles: [String: String] = [:]
+    @ObservationIgnored private var showArtwork: [String: URL?] = [:]
     @ObservationIgnored private let refresher: FeedRefresher
     @ObservationIgnored private let maintainer = QueueMaintainer()
     @ObservationIgnored private var nowPlaying: NowPlayingCenter?
     @ObservationIgnored private var interruptionObserver: (any NSObjectProtocol)?
     @ObservationIgnored private var ticker: Task<Void, Never>?
 
-    init(library: Library? = nil) {
+    init(library: Library? = nil, artwork: ArtworkStore? = nil) {
         let library = library ?? Self.openLibrary()
         let engine = AVPlayerEngine()
         self.library = library
         self.engine = engine
         self.playback = PlaybackController(library: library, engine: engine)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+        let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        self.artwork = artwork ?? ArtworkStore(
+            directory: caches.appendingPathComponent("Artwork", isDirectory: true),
+            source: ArtworkFetcher(appVersion: version)
+        )
         self.refresher = FeedRefresher(source: FeedFetcher(appVersion: version))
 
         AudioSession.configure()
@@ -75,6 +83,15 @@ final class AppModel {
         let title = (try? library.podcast(podcastKey)?.title) ?? nil
         showTitles[podcastKey] = title
         return title ?? ""
+    }
+
+    /// The episode's own artwork, or its show's.
+    func artworkURL(for episode: Episode) -> URL? {
+        if let own = episode.artworkURL { return own }
+        if let cached = showArtwork[episode.podcastKey] { return cached }
+        let url = (try? library.podcast(episode.podcastKey)?.artworkURL) ?? nil
+        showArtwork[episode.podcastKey] = url
+        return url
     }
 
     func reloadQueue() {
@@ -114,6 +131,7 @@ final class AppModel {
             problem = String(localized: "Couldn't refresh your shows.")
         }
         showTitles = [:]
+        showArtwork = [:]
         reloadQueue()
     }
 
