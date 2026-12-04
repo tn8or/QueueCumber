@@ -38,11 +38,20 @@ public final class ArtworkFetcher: ArtworkSource {
     public func data(for url: URL, limit: Int) async throws -> Data {
         var request = URLRequest(url: url)
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        let (data, response) = try await session.data(for: request)
+        // Streamed, so an oversized (or endless) image is cut off at the
+        // limit instead of being held in memory whole.
+        let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               http.url?.scheme == "https"
         else { throw ArtworkError.badResponse }
-        guard data.count <= limit else { throw ArtworkError.tooLarge }
+        if http.expectedContentLength > Int64(limit) { throw ArtworkError.tooLarge }
+
+        var data = Data()
+        data.reserveCapacity(Int(max(0, min(http.expectedContentLength, Int64(limit)))))
+        for try await byte in bytes {
+            data.append(byte)
+            if data.count > limit { throw ArtworkError.tooLarge }
+        }
         return data
     }
 }
