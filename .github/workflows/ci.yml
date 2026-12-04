@@ -18,31 +18,43 @@ concurrency:
 
 jobs:
   build-and-test:
-    runs-on: macos-26
+    # Pushes and PRs from this repository run on the project's self-hosted
+    # Mac. PRs from forks never touch it: they run on a GitHub-hosted runner
+    # (and need a maintainer's approval first; see docs/developers.md).
+    runs-on: ${{ fromJSON((github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS"]' || '"macos-26"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
       - name: Select newest stable Xcode
+        # DEVELOPER_DIR instead of `sudo xcode-select`, so it works without
+        # admin rights on a self-hosted Mac too.
         run: |
-          XCODE=$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)
+          XCODE=$(ls -d /Applications/Xcode*.app | grep -vi beta | sort -V | tail -1)
           echo "Using $XCODE"
-          sudo xcode-select -s "$XCODE"
-          xcodebuild -version
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$XCODE/Contents/Developer" xcodebuild -version
+          # A runner service on a self-hosted Mac may start without Homebrew on its PATH.
+          if [ -d /opt/homebrew/bin ]; then echo /opt/homebrew/bin >> "$GITHUB_PATH"; fi
 
       - name: Test QueuecumberKit
         run: swift test --package-path QueuecumberKit
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: command -v xcodegen || brew install xcodegen
 
       - name: Generate project
         run: xcodegen generate
 
       - name: Pick an iPhone simulator
         run: |
-          UDID=$(xcrun simctl list devices available -j \
-            | jq -r '[.devices | to_entries[] | select(.key | test("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last | .udid')
+          # python3 ships with Xcode; jq may not be installed on a self-hosted Mac.
+          UDID=$(xcrun simctl list devices available -j | xcrun python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [d for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+          print(phones[-1]["udid"] if phones else "")
+          ')
           if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
             echo "No iPhone simulator available" >&2
             xcrun simctl list devices available
