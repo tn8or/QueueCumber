@@ -91,6 +91,14 @@ Plain, explainable rules, with no on-device ML yet. Each new or unplayed episode
 
 The app can show the user why an episode is where it is ("You finish most episodes of this show").
 
+Starting values, to be tuned with real listening:
+- affinity half-life 60 days, squashed so it never outweighs a brand-new episode by much;
+- freshness half-life 7 days, or 1 day for shows that publish about daily;
+- a started episode gets +2, so it stays near the top;
+- finished, skipped and removed episodes leave the queue; the queue holds at most 50 entries, plus anything placed by hand.
+
+Serial shows (`itunes:type` serial) aren't handled yet; that needs the parser to read the tag.
+
 ## Downloads (POD-3 decisions)
 
 - Background `URLSession` for downloads. Wi-Fi only maps to `allowsCellularAccess` / `allowsExpensiveNetworkAccess`.
