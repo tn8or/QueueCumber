@@ -34,6 +34,17 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
         var lastError: String?
         /// A look at the library's pending changes is already on its way.
         var scheduleQueued = false
+        /// Set by `stop()`. Events still arriving from a stopped engine are
+        /// ignored, so they can't write its state back after a reset.
+        var stopped = false
+        /// The outcome of "Remove iCloud Data": nil until the engine reports
+        /// it, then nil on success or the error in words.
+        var zoneDeletion: String??
+    }
+
+    /// Thrown when iCloud didn't delete the data.
+    public struct RemovalFailed: Error, Sendable {
+        public let reason: String
     }
 
     private let library: Library
@@ -73,6 +84,10 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
             database: container.privateCloudDatabase, stateSerialization: saved, delegate: self
         )
         let engine = CKSyncEngine(configuration)
+        state.withLock {
+            $0.engine = engine
+            $0.stopped = false
+        }
         if saved == nil {
             // First run on this device (or after a reset): make the zone and
             // send everything.
@@ -80,10 +95,7 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
             try? library.queueEverythingForSync()
         }
         let observation = library.observeSyncChanges { [weak self] in self?.requestSchedule() }
-        state.withLock {
-            $0.engine = engine
-            $0.observation = observation
-        }
+        state.withLock { $0.observation = observation }
         schedulePending()
     }
 
@@ -92,6 +104,7 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
         let engine = state.withLock { state -> CKSyncEngine? in
             state.observation?.cancel()
             state.observation = nil
+            state.stopped = true
             defer { state.engine = nil }
             return state.engine
         }
@@ -113,8 +126,16 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
     }
 
     public func setShareQueue(_ on: Bool) async {
-        state.withLock { $0.shareQueue = on }
-        guard on else { return }
+        let engine = state.withLock { state -> CKSyncEngine? in
+            state.shareQueue = on
+            return state.engine
+        }
+        guard on else {
+            // Anything of the queue already handed to the engine stays here.
+            let id = CloudRecords.recordID(.sharedQueue, SyncRecordType.sharedQueueID)
+            engine?.state.remove(pendingRecordZoneChanges: [.saveRecord(id), .deleteRecord(id)])
+            return
+        }
         // Join the shared queue if there is one; otherwise this device's
         // queue becomes it.
         let id = CloudRecords.recordID(.sharedQueue, SyncRecordType.sharedQueueID)
@@ -142,8 +163,19 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
     /// other devices stop syncing too when they notice.
     public func removeICloudData() async throws {
         guard let engine = state.withLock({ $0.engine }) else { return }
+        state.withLock { $0.zoneDeletion = nil }
         engine.state.add(pendingDatabaseChanges: [.deleteZone(CloudRecords.zoneID)])
         try await engine.sendChanges()
+        // sendChanges() doesn't throw for a failed deletion; the engine
+        // reports it as an event, handled before sendChanges() returns.
+        switch state.withLock({ $0.zoneDeletion }) {
+        case .some(.none):
+            break
+        case let .some(.some(reason)):
+            throw RemovalFailed(reason: reason)
+        case .none:
+            throw RemovalFailed(reason: "iCloud didn't confirm the deletion.")
+        }
         stop()
         try library.resetSync()
     }
@@ -217,6 +249,7 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
     /// for it any more (the engine then drops it).
     private func record(for recordID: CKRecord.ID) -> CKRecord? {
         guard let (type, id) = CloudRecords.parse(recordID),
+              type != .sharedQueue || state.withLock({ $0.shareQueue }),
               let change = try? library.pendingChange(type, id),
               let payload = try? library.payload(for: change)
         else { return nil }
@@ -229,6 +262,10 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
     // MARK: Events
 
     public func handleEvent(_ event: CKSyncEngine.Event, syncEngine: CKSyncEngine) async {
+        let current = state.withLock { state -> Bool in
+            !state.stopped && (state.engine == nil || state.engine === syncEngine)
+        }
+        guard current else { return }
         switch event {
         case let .stateUpdate(update):
             if let data = try? JSONEncoder().encode(update.stateSerialization) {
@@ -300,6 +337,13 @@ public final class CloudSync: CKSyncEngineDelegate, @unchecked Sendable {
             }
             if remoteChanged { onRemoteChange() }
             schedulePending()
+
+        case let .sentDatabaseChanges(sent):
+            if sent.deletedZoneIDs.contains(CloudRecords.zoneID) {
+                state.withLock { $0.zoneDeletion = .some(nil) }
+            } else if let failure = sent.failedZoneDeletes[CloudRecords.zoneID] {
+                state.withLock { $0.zoneDeletion = .some(failure.localizedDescription) }
+            }
 
         default:
             break

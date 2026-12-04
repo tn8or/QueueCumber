@@ -65,6 +65,7 @@ Device settings (Wi-Fi only, auto-download, X, cap, manual-download expiry, auto
 - Off until the user turns it on in Settings (as the privacy policy says).
 - `CKSyncEngine` against the user's **private** database, in a custom zone `Library`. CloudKit container: `iCloud.dk.queuecumber.app`. Schema: `cloudkit/schema.ckdb`; setup in `docs/icloud.md`.
 - Every field is stored encrypted (`encryptedValues`): paid feed addresses carry their token, and the history is private.
+- **When changes arrive:** for now without push notifications, so a device picks up other devices' changes when the app comes to the front and in background refresh, and sends its own as they happen. Instant updates need the Push Notifications capability (`aps-environment` and the `remote-notification` background mode).
 - Record types: `Subscription`, `PlayState`, `ListeningEvent`, `SharedQueue`. Episodes are never uploaded; each device rebuilds them from the feeds.
 - **Queue mode is a per-device switch:**
   - **Shared queue:** the device joins one queue shared by every device that has it switched on. That queue is a single `SharedQueue` record holding the ordered episode keys, manual edits and pins. Whichever device re-ranks or edits it writes the new order.
