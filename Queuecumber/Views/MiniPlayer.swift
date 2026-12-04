@@ -23,6 +23,7 @@ struct MiniPlayer: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("miniPlayer.info")
+            .accessibilityValue(UITestSeed.isActive ? model.debugStatus : "")
             .accessibilityAddTraits(.isButton)
 
             Button {

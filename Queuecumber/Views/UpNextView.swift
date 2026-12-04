@@ -40,6 +40,18 @@ struct UpNextView: View {
                 )
             }
         }
+        .safeAreaInset(edge: .top) {
+            if let problem = model.problem {
+                Text(problem)
+                    .font(.footnote)
+                    .padding(8)
+                    .frame(maxWidth: .infinity)
+                    .background(.red.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+                    .padding(.horizontal)
+                    .accessibilityIdentifier("problem")
+                    .onTapGesture { model.problem = nil }
+            }
+        }
         .refreshable { await model.refresh(force: true) }
         .navigationTitle("Up Next")
         .toolbar {
@@ -68,7 +80,7 @@ struct EpisodeRow: View {
                     Text(published, format: .relative(presentation: .named))
                 }
                 if let duration = episode.duration {
-                    Text(Duration.seconds(duration), format: .units(allowed: [.hours, .minutes], width: .abbreviated))
+                    Text(Duration.seconds(duration), format: .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2))
                 }
             }
             .font(.caption)

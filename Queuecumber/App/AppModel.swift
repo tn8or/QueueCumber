@@ -23,6 +23,8 @@ final class AppModel {
     /// A message for the user when something went wrong. Never contains a
     /// feed address: private feeds carry their access token in it.
     var problem: String?
+    /// What the last play request did; shown to UI tests only.
+    private(set) var debugStatus = ""
 
     @ObservationIgnored private var showTitles: [String: String] = [:]
     @ObservationIgnored private let refresher: FeedRefresher
@@ -140,7 +142,13 @@ final class AppModel {
 
     func play(_ episodeKey: String) {
         AudioSession.activate()
-        try? playback.play(episodeKey)
+        do {
+            try playback.play(episodeKey)
+            debugStatus = "played \(episodeKey) current=\(playback.current?.key ?? "nil") playing=\(playback.isPlaying)"
+        } catch {
+            debugStatus = "play failed: \(error)"
+            problem = String(localized: "Couldn't play the episode.")
+        }
         afterPlaybackChange()
     }
 
