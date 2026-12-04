@@ -33,7 +33,7 @@ jobs:
           # Sort by each Xcode's own version, not its path, and skip betas.
           XCODE=$(for d in /Applications/Xcode*.app ~/Applications/Xcode*.app; do
                     [ -d "$d" ] || continue
-                    case "$(basename "$d")" in *[Bb]eta*) continue ;; esac
+                    if basename "$d" | grep -qi beta; then continue; fi
                     v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$d/Contents/Info.plist" 2>/dev/null) || continue
                     echo "$v $d"
                   done | sort -V | tail -1 | cut -d' ' -f2-)
