@@ -2,15 +2,18 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
+import CloudKit
 import Downloads
 import Playback
 import SwiftUI
 
-/// Playback and download settings. Saved on this device only.
+/// Playback, download, sync and appearance settings. Saved on this device only.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.cucumber
+    @State private var accountStatus: CKAccountStatus?
+    @State private var confirmingRemoval = false
 
     static let skipChoices: [TimeInterval] = [10, 15, 30, 45, 60]
     static let capChoices: [Int64] = [1, 2, 5, 10, 20].map { $0 * 1_000_000_000 }
@@ -70,6 +73,39 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings.accent")
                 }
 
+                Section {
+                    Toggle("Sync with iCloud", isOn: $model.syncSettings.enabled)
+                        .accessibilityIdentifier("settings.icloud")
+                    if model.syncSettings.enabled {
+                        Toggle("Share Up Next between devices", isOn: $model.syncSettings.shareQueue)
+                        if let note = accountNote {
+                            Text(note).foregroundStyle(.secondary)
+                        }
+                        if let error = model.cloudSync?.lastError {
+                            Text(error).foregroundStyle(.secondary)
+                        }
+                        Button("Remove iCloud Data", role: .destructive) { confirmingRemoval = true }
+                    }
+                } header: {
+                    Text("iCloud")
+                } footer: {
+                    Text("Your shows, what you've played and your listening history sync through your own iCloud account, encrypted. Downloads stay on each device. With Up Next shared, every device that shares it plays from the same list.")
+                }
+                .task(id: model.syncSettings.enabled) {
+                    accountStatus = await model.cloudSync?.accountStatus()
+                }
+                .confirmationDialog(
+                    "Remove Queuecumber's data from iCloud?",
+                    isPresented: $confirmingRemoval,
+                    titleVisibility: .visible
+                ) {
+                    Button("Remove iCloud Data", role: .destructive) {
+                        Task { await model.removeICloudData() }
+                    }
+                } message: {
+                    Text("Sync turns off on all your devices. What's on each device stays.")
+                }
+
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                     Link("Privacy policy", destination: URL(string: "https://queuecumber.dk/privacy.html")!)
@@ -84,6 +120,15 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.done")
                 }
             }
+        }
+    }
+
+    private var accountNote: String? {
+        switch accountStatus {
+        case .noAccount: String(localized: "Sign in to iCloud in the Settings app to sync.")
+        case .restricted: String(localized: "iCloud is restricted on this device.")
+        case .temporarilyUnavailable: String(localized: "iCloud is temporarily unavailable.")
+        default: nil
         }
     }
 }

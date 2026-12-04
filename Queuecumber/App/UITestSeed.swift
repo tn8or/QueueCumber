@@ -64,7 +64,8 @@ enum UITestSeed {
         return AppModel(
             library: library,
             artwork: ArtworkStore(directory: artworkCache, source: BundledArtwork()),
-            downloadsEnabled: false
+            downloadsEnabled: false,
+            syncAllowed: false
         )
     }
 }

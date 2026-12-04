@@ -1,0 +1,55 @@
+// CloudKit schema for iCloud sync (container iCloud.dk.queuecumber.app).
+// Records live in the private database, zone "Library". Every field is
+// encrypted. Must match QueuecumberKit/Sources/Sync/CloudRecords.swift.
+// How to install it: docs/icloud.md.
+
+DEFINE SCHEMA
+
+    RECORD TYPE Subscription (
+        "___recordID" REFERENCE QUERYABLE,
+        changedAt ENCRYPTED TIMESTAMP,
+        feedURL ENCRYPTED STRING,
+        title ENCRYPTED STRING,
+        subscribedAt ENCRYPTED TIMESTAMP,
+        unsubscribedAt ENCRYPTED TIMESTAMP,
+        downloadPolicy ENCRYPTED STRING,
+        alwaysMaxEpisodes ENCRYPTED INT64,
+        playbackSpeed ENCRYPTED DOUBLE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE PlayState (
+        "___recordID" REFERENCE QUERYABLE,
+        changedAt ENCRYPTED TIMESTAMP,
+        episodeKey ENCRYPTED STRING,
+        position ENCRYPTED DOUBLE,
+        completedAt ENCRYPTED TIMESTAMP,
+        lastPlayedAt ENCRYPTED TIMESTAMP,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE ListeningEvent (
+        "___recordID" REFERENCE QUERYABLE,
+        changedAt ENCRYPTED TIMESTAMP,
+        episodeKey ENCRYPTED STRING,
+        podcastKey ENCRYPTED STRING,
+        kind ENCRYPTED STRING,
+        at ENCRYPTED TIMESTAMP,
+        position ENCRYPTED DOUBLE,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE SharedQueue (
+        "___recordID" REFERENCE QUERYABLE,
+        changedAt ENCRYPTED TIMESTAMP,
+        entries ENCRYPTED BYTES,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );

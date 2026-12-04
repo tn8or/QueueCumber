@@ -175,6 +175,16 @@ struct SyncStorageTests {
         #expect(try pending(library) == ["sharedQueue:queue"])
     }
 
+    @Test func offeringTheQueueAsTheSharedOneLosesToAnExistingOne() throws {
+        let library = try Library.inMemory()
+        try library.setQueue(["a", "b"])
+        try sendAll(library)
+        try library.queueSharedQueueForSync()
+        #expect(try pending(library) == ["sharedQueue:queue"])
+        #expect(try library.applyRemote(.sharedQueue([.init(episodeKey: "z")]), changedAt: earlier))
+        #expect(try library.queue().map(\.episodeKey) == ["z"])
+    }
+
     @Test func aNewerLocalQueueWins() throws {
         let library = try Library.inMemory()
         try library.setQueue(["a", "b"])

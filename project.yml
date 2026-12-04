@@ -46,6 +46,8 @@ targets:
         product: Artwork
       - package: QueuecumberKit
         product: Downloads
+      - package: QueuecumberKit
+        product: Sync
     info:
       path: Queuecumber/Info.plist
       properties:
@@ -56,6 +58,7 @@ targets:
         UIBackgroundModes:
           - audio
           - fetch
+          - remote-notification
         BGTaskSchedulerPermittedIdentifiers:
           - dk.queuecumber.refresh
         # Landscape is only allowed while a video plays (OrientationLock.swift);
@@ -78,6 +81,11 @@ targets:
       path: Queuecumber/Queuecumber.entitlements
       properties:
         com.apple.developer.carplay-audio: true
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.dk.queuecumber.app
+        com.apple.developer.icloud-services:
+          - CloudKit
+        aps-environment: development
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dk.queuecumber.app

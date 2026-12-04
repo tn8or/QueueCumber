@@ -24,6 +24,7 @@ struct QueuecumberApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { Self.scheduleRefresh() }
+            if phase == .active { Task { await model.syncNow() } }
         }
         // iOS wakes the app now and then to check for new episodes.
         .backgroundTask(.appRefresh(Self.refreshTaskIdentifier)) { [model] in

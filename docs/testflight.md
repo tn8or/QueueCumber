@@ -12,7 +12,7 @@ How the official builds get to TestFlight. This is for the maintainer; forks use
 The **TestFlight** workflow (`.github/workflows/testflight.yml`) is started by hand from the Actions tab. It runs only from `main` and only on the project's own Mac. It:
 
 1. builds a Release archive with the build number `100 + run number`, so each upload is higher than the last. It archives unsigned, so no development certificate or profile is needed on the Mac;
-2. puts the app's entitlements (`Queuecumber/Queuecumber.entitlements`: CarPlay audio, later iCloud) back with an ad-hoc signature, since an unsigned archive carries none;
+2. puts the app's entitlements (`Queuecumber/Queuecumber.entitlements`: CarPlay audio and iCloud) back with an ad-hoc signature, since an unsigned archive carries none;
 3. exports it locally with Xcode's cloud signing, using an App Store Connect API key, and checks (`ci/check-entitlements.sh`) that the signed app has every entitlement and its profile allows each one. A capability missing from the App ID stops the run here, before anything is uploaded;
 4. signs it again and uploads it to App Store Connect (`ci/ExportOptions.plist`).
 
