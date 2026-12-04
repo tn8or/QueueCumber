@@ -5,6 +5,7 @@ Status: **proposal, awaiting approval.** Decisions already made are referenced b
 ## Constraints
 
 - iPhone, iPad and CarPlay, iOS/iPadOS 26+ (current and previous major), SwiftUI. The iPad app also runs on Apple silicon Macs ("Designed for iPad").
+- Apple TV (tvOS 26+) is planned: `QueuecumberKit` builds for tvOS too. Apple TV apps only get cache storage, so downloads there are small or skipped, and there's no CarPlay or Picture in Picture.
 - UI in English to start; all strings localisable from day one.
 - Everything works offline and on-device. No Queuecumber server.
 - No analytics, crash reporting or other third-party SDKs. The only planned dependency is [GRDB](https://github.com/groue/GRDB.swift) (MIT).
@@ -30,7 +31,11 @@ The app target holds SwiftUI views, the player, and the CarPlay scene.
 **Player:**
 - Built on `AVPlayer`, with Now Playing and remote commands. It plays audio and video episodes; video gets an inline player and Picture in Picture.
 - CarPlay is audio-only by Apple's rules, so a video episode plays its sound in the car.
-- v1: playback speed per show and a sleep timer.
+- v1: playback speed per show (0.5–3×) and a sleep timer (a set time, or the end of the episode).
+- Playback logic lives in the `Playback` module (`PlaybackController`), behind a small `PlayerEngine` protocol, so it's tested without a device and shared by iPhone, iPad and Apple TV. Defaults:
+  - **autoplay off**: when an episode ends, the next one in the queue is loaded but waits;
+  - back **15 s**, forward **30 s**; headphone/car/lock-screen next and previous skip time, or (a setting) episodes;
+  - an episode counts as **played** in its last **120 s** or past **90 %**. It then leaves the queue and starts from the top next time.
 - Audio goes through an audio-processing tap from the start, so silence trimming and volume levelling can be added later without rebuilding the player.
 
 The feed parser is our own, built on Foundation's `XMLParser`, rather than a third-party feed library.
