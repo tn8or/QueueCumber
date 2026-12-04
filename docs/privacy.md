@@ -22,11 +22,13 @@ The queue is ranked on your device from your own listening history. Nothing abou
 Queuecumber only connects to the following, and only to do what you asked:
 
 1. **Podcast hosts.** To check for new episodes and download them, your device contacts the servers that publish the shows you subscribe to. Like any website, they see your IP address and which feed or episode is requested, along with the app name and version (`Queuecumber/1.0`). No cookies or identifiers are sent. Their own privacy policies apply.
+
+   **Paid feeds** you add by address (for example from Patreon or Supporting Cast) work the same way. Their private address, and any login it contains, is only sent to that feed's own host.
 2. **Podcast search.** When you search for a show, your search words are sent to the search provider you've chosen in settings:
    - **Podcast Index** (default): it receives the search words and your IP address, and keeps them in its logs for up to 90 days. See the [Podcast Index privacy policy](https://github.com/Podcastindex-org/legal/blob/main/PrivacyPolicy.md).
    - **Apple:** Apple's privacy policy applies.
    
-   No identifier, cookie or account is sent with a search.
+   No identifier, cookie or account is sent with a search, and private feed addresses are never searched for or sent to a search provider.
 3. **iCloud (optional).** If you turn on sync, your library is stored in your own private iCloud database. Apple's privacy policy applies. The developer cannot read it.
 
 All connections are encrypted (https). Feeds that are only available unencrypted (http) are not fetched. Queuecumber contains no third-party SDKs.

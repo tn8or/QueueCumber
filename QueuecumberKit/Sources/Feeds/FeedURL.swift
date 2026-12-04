@@ -49,22 +49,57 @@ public enum FeedURL {
 
     /// Rewrites a redirect target to https, or returns nil when it can't be
     /// made secure. Used for redirects during feed and episode downloads.
-    public static func secureRedirect(_ request: URLRequest) -> URLRequest? {
+    ///
+    /// - Parameter credentialHost: the host a private feed's login belongs
+    ///   to. A redirect to any other host drops the `Authorization` header,
+    ///   so the login is never sent to a third party.
+    public static func secureRedirect(_ request: URLRequest, credentialHost: String? = nil) -> URLRequest? {
         guard let url = request.url,
               var components = URLComponents(url: url, resolvingAgainstBaseURL: true)
         else { return nil }
+        var secure = request
         switch components.scheme?.lowercased() {
         case "https":
-            return request
+            break
         case "http":
             components.scheme = "https"
             if components.port == 80 { components.port = nil }
-            var secure = request
             secure.url = components.url
-            return secure.url == nil ? nil : secure
+            if secure.url == nil { return nil }
         default:
             return nil
         }
+        if let credentialHost, components.host?.lowercased() != credentialHost.lowercased() {
+            secure.setValue(nil, forHTTPHeaderField: "Authorization")
+        }
+        return secure
+    }
+
+    // MARK: Private feeds
+
+    /// The username and password in a feed address (`https://user:pass@host/feed`),
+    /// as used by some paid feeds, or nil when there are none.
+    public static func credentials(of url: URL) -> (user: String, password: String)? {
+        guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let user = components.user, !user.isEmpty
+        else { return nil }
+        return (user, components.password ?? "")
+    }
+
+    /// The address without its username and password.
+    public static func withoutCredentials(_ url: URL) -> URL {
+        guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
+        components.user = nil
+        components.password = nil
+        return components.url ?? url
+    }
+
+    /// A form of the address that is safe to log or show: scheme and host
+    /// only. Private feeds carry their access token in the path, the query
+    /// or the login, so none of those are ever included.
+    public static func redacted(_ url: URL) -> String {
+        guard let host = url.host() else { return "(feed)" }
+        return "https://\(host)/…"
     }
 
     /// Trims whitespace and removes a pseudo-scheme prefix wrapped around a
