@@ -135,5 +135,18 @@ final class PlaybackUITests: XCTestCase {
         XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
         screenshot("11b Orange accent")
         app.buttons["settings.done"].tap()
+
+        // After a restart, everything starts in the chosen color.
+        app.terminate()
+        app.launch()
+        app.tabBars.buttons["Library"].tap()
+        app.buttons["library.settings"].tap()
+        XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
+        screenshot("11c Orange after restart")
+        // Back to the default for the tests that follow.
+        app.buttons["settings.accent"].tap()
+        app.buttons["Cucumber"].tap()
+        XCTAssertTrue(app.buttons["settings.done"].waitForExistence(timeout: 5))
+        app.buttons["settings.done"].tap()
     }
 }
