@@ -5,14 +5,16 @@
 import Storage
 import SwiftUI
 
-/// The queue: tap to play, swipe to take an episode out, pull to refresh.
+/// The queue: tap to play, swipe or long press for more, pull to refresh.
 struct UpNextView: View {
     @Environment(AppModel.self) private var model
     @State private var addingShow = false
 
     var body: some View {
+        let downloads = model.downloadStates(model.queue)
         List {
             ForEach(model.queue, id: \.key) { episode in
+                let download = downloads[episode.key]?.state
                 Button {
                     model.play(episode.key)
                 } label: {
@@ -20,15 +22,31 @@ struct UpNextView: View {
                         episode: episode,
                         show: model.showTitle(episode.podcastKey),
                         artwork: model.artworkURL(for: episode),
-                        isCurrent: model.playback.current?.key == episode.key
+                        isCurrent: model.playback.current?.key == episode.key,
+                        download: download
                     )
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("episode-\(episode.guid)")
-                .swipeActions {
-                    Button("Remove", systemImage: "minus.circle", role: .destructive) {
+                // Full swipe skips just this episode; the show isn't held against.
+                .swipeActions(edge: .trailing) {
+                    Button("Skip", systemImage: "forward") {
+                        model.skipEpisode(episode.key)
+                    }
+                    .tint(.gray)
+                    Button("Less", systemImage: "hand.thumbsdown", role: .destructive) {
                         model.removeFromQueue(episode.key)
                     }
+                }
+                .swipeActions(edge: .leading) {
+                    Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+                        model.addToQueue(episode.key, .next)
+                    }
+                    .tint(.accentColor)
+                }
+                // A long press opens the menu; it never starts playback.
+                .contextMenu {
+                    UpNextMenu(episode: episode, download: download)
                 }
             }
         }
@@ -130,6 +148,35 @@ struct DownloadBadge: View {
                 .accessibilityLabel("Download failed")
         case .expired:
             EmptyView()
+        }
+    }
+}
+
+/// The long-press menu of an episode in Up Next.
+private struct UpNextMenu: View {
+    @Environment(AppModel.self) private var model
+    let episode: Episode
+    let download: DownloadState?
+
+    var body: some View {
+        Button("Play", systemImage: "play") { model.play(episode.key) }
+        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
+            model.addToQueue(episode.key, .next)
+        }
+        Button("Play Last", systemImage: "text.line.last.and.arrowtriangle.forward") {
+            model.addToQueue(episode.key, .last)
+        }
+        Divider()
+        if download == .done || download == .queued || download == .downloading {
+            Button("Remove Download", systemImage: "trash") { model.deleteDownload(episode.key) }
+        } else {
+            Button("Download", systemImage: "arrow.down.circle") { model.download(episode.key) }
+        }
+        Button("Mark as Played", systemImage: "checkmark.circle") { model.markPlayed(episode.key, true) }
+        Divider()
+        Button("Skip This Episode", systemImage: "forward") { model.skipEpisode(episode.key) }
+        Button("Less From This Show", systemImage: "hand.thumbsdown", role: .destructive) {
+            model.removeFromQueue(episode.key)
         }
     }
 }

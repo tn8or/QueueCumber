@@ -38,6 +38,8 @@ public struct QueueCandidate: Equatable, Sendable {
 public struct ListeningSignal: Equatable, Sendable {
     public enum Kind: String, Sendable {
         case started, finished, skipped, abandoned, removedFromQueue, movedUp, movedDown
+        /// Taken out of the queue without counting against the show.
+        case dismissed
     }
 
     public var episodeKey: String
@@ -111,7 +113,7 @@ public struct QueueRanker: Sendable {
     ) -> [RankedEntry] {
         // Episodes that are done with, or that the user took out of the queue.
         var excluded = Set<String>()
-        for signal in history where [.finished, .skipped, .removedFromQueue].contains(signal.kind) {
+        for signal in history where [.finished, .skipped, .removedFromQueue, .dismissed].contains(signal.kind) {
             excluded.insert(signal.episodeKey)
         }
         let manualKeys = Set(manual.map(\.episodeKey))
@@ -179,7 +181,7 @@ public struct QueueRanker: Sendable {
             case .skipped, .abandoned, .removedFromQueue: -1
             case .movedUp: 0.5
             case .movedDown: -0.5
-            case .started: 0
+            case .started, .dismissed: 0
             }
             guard weight != 0 else { continue }
             let age = max(0, now.timeIntervalSince(signal.at))

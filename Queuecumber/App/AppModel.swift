@@ -248,11 +248,28 @@ final class AppModel {
 
     // MARK: Queue
 
-    /// Takes an episode out of the queue by hand.
+    /// "Skip This Episode": out of Up Next, without counting against the
+    /// show. It stays unplayed, in Latest and on the show's page.
+    func skipEpisode(_ episodeKey: String) {
+        leaveQueue(episodeKey, holdAgainstShow: false)
+    }
+
+    /// "Less From This Show": out of Up Next, and the show ranks lower.
     func removeFromQueue(_ episodeKey: String) {
+        leaveQueue(episodeKey, holdAgainstShow: true)
+    }
+
+    private func leaveQueue(_ episodeKey: String, holdAgainstShow: Bool) {
+        // The episode playing moves on to the next one.
+        if playback.current?.key == episodeKey {
+            try? playback.skipToNextEpisode(holdAgainstShow: holdAgainstShow)
+            afterPlaybackChange()
+            return
+        }
         if let episode = queue.first(where: { $0.key == episodeKey }) {
             try? library.record(ListeningEvent(
-                episodeKey: episode.key, podcastKey: episode.podcastKey, kind: .removedFromQueue, at: Date()
+                episodeKey: episode.key, podcastKey: episode.podcastKey,
+                kind: holdAgainstShow ? .removedFromQueue : .dismissed, at: Date()
             ))
         }
         try? library.removeFromQueue(episodeKey)

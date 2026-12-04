@@ -237,7 +237,19 @@ struct PlaybackControllerTests {
         #expect(player.current?.key == keys[1])
     }
 
-    @Test func buttonsSkipTimeByDefaultAndEpisodesWhenSet() throws {
+    @Test func skippingWithoutHoldingItAgainstTheShowRecordsADismissal() throws {
+        let player = controller()
+        try player.play(keys[0])
+        engine.duration = 3600
+        engine.currentTime = 200
+        try player.skipToNextEpisode(holdAgainstShow: false)
+        let kinds = try library.listeningEvents().map(\.kind)
+        #expect(kinds.contains(.dismissed))
+        #expect(!kinds.contains(.skipped))
+        #expect(player.current?.key == keys[1])
+    }
+
+        @Test func buttonsSkipTimeByDefaultAndEpisodesWhenSet() throws {
         let player = controller()
         try player.play(keys[0])
         engine.duration = 3600

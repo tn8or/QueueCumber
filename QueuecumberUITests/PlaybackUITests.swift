@@ -150,6 +150,25 @@ final class PlaybackUITests: XCTestCase {
         app.buttons["settings.done"].tap()
     }
 
+    func testUpNextLongPressOpensAMenuAndSkips() {
+        XCTAssertTrue(episodeRow(2).waitForExistence(timeout: 10))
+
+        // A long press opens the menu instead of playing.
+        episodeRow(2).press(forDuration: 1)
+        let skip = app.buttons["Skip This Episode"]
+        XCTAssertTrue(skip.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Less From This Show"].exists)
+        screenshot("14 Up Next menu")
+        XCTAssertEqual(app.buttons["miniPlayer.playPause"].isEnabled, false, "nothing should be playing")
+
+        // Skipping takes just that episode out.
+        skip.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: episodeRow(2))
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed)
+        XCTAssertTrue(episodeRow(0).exists)
+        XCTAssertTrue(episodeRow(1).exists)
+    }
+
     func testVideoGoesFullScreenInLandscape() {
         app.terminate()
         app.launchArguments += ["-UITestVideo"]

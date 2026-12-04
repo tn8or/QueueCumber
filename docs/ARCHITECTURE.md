@@ -54,7 +54,7 @@ All IDs are deterministic, so two devices create the same IDs for the same show 
 | `podcast` | key, feedURL, title, author, artworkURL, podcastGUID, etag, lastModified, lastRefreshAt, **downloadPolicy** (`followQueue` / `always` / `never`), **alwaysMaxEpisodes** (default 3), **playbackSpeed** (default 1.0), subscribedAt | Subscription, title, downloadPolicy, alwaysMaxEpisodes and playbackSpeed |
 | `episode` | key, podcastKey, guid, title, publishedAt, duration, enclosureURL, enclosureLength, mimeType, summary, artworkURL (the episode's own image; the show's is used when empty) | **No.** Rebuilt from the feeds on each device |
 | `playState` | episodeKey, position, completedAt, lastPlayedAt | Yes |
-| `listeningEvent` | id, episodeKey, podcastKey, kind (`started`, `finished`, `skipped`, `abandoned`, `removedFromQueue`, `movedUp`, `movedDown`), at, position | Yes (append-only) |
+| `listeningEvent` | id, episodeKey, podcastKey, kind (`started`, `finished`, `skipped`, `abandoned`, `removedFromQueue`, `movedUp`, `movedDown`, `dismissed`: "Skip This Episode", out of the queue without counting against the show), at, position | Yes (append-only) |
 | `queueEntry` | episodeKey, position, origin (`auto` / `manual`), pinned | Only in shared-queue mode (see Sync) |
 | `download` | episodeKey, state, localFile, bytes, origin (`auto` / `manual`), finishedAt | **No.** Device-local |
 
@@ -112,6 +112,10 @@ Starting values, to be tuned with real listening:
 - freshness half-life 7 days, or 1 day for shows that publish about daily;
 - a started episode gets +2, so it stays near the top;
 - finished, skipped and removed episodes leave the queue; the queue holds at most 50 entries, plus anything placed by hand.
+
+Taking an episode out by hand comes in two kinds:
+- **Skip This Episode** (`dismissed`, the full swipe in Up Next) only takes it out. The show isn't held against, and the episode stays unplayed in Latest and on the show's page.
+- **Less From This Show** (`removedFromQueue`) takes it out and counts against the show, like skipping it half-heard in the player (`skipped`).
 
 `QueueMaintainer` rebuilds the queue in one transaction; the app runs it after each refresh and after adding a show. Candidates are the newest **3** unplayed episodes of each subscribed show from the last **90 days**, plus anything started or placed by hand, so a show with a long back catalogue doesn't flood the queue.
 
