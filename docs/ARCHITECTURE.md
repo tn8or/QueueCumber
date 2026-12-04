@@ -96,6 +96,10 @@ Services like Supporting Cast, Patreon and Supercast give each subscriber a priv
 - Logs and error messages only ever show the host (`FeedURL.redacted`).
 - A login is sent as an HTTP Basic `Authorization` header, never in the URL, and only to the feed's own host: a redirect to another host drops it, and a permanent move to another host isn't stored, because the login can't go with it.
 
+## CarPlay
+
+The app has the CarPlay audio entitlement. A `CPTemplateApplicationScene` (declared in the scene manifest; the phone's window stays SwiftUI's) shows a tab bar with **Up Next**, **Latest** and **Library** (shows, then their episodes) as list templates, and the system **Now Playing** template with a playback-rate button and an Up Next button. It drives the same `AppModel` as the phone, so the queue, positions and history are shared, and the lists follow changes on the phone. Artwork in the lists is what's already on the device; the car never triggers a download. Test it with the Simulator's *I/O › External Displays › CarPlay*.
+
 ## Queue ranking v1
 
 Plain, explainable rules, with no on-device ML yet. Each new or unplayed episode gets a score:
