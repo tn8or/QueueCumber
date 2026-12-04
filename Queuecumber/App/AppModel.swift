@@ -155,6 +155,19 @@ final class AppModel {
         return false
     }
 
+    /// Subscribes to many shows at once (an OPML import or a pasted list),
+    /// then fetches them all in one refresh. Returns how many were added.
+    func subscribeAll(_ addresses: [String]) async -> Int {
+        var added = 0
+        for address in addresses where (try? library.subscribe(to: address)) != nil {
+            added += 1
+        }
+        if added > 0 {
+            await refresh()
+        }
+        return added
+    }
+
     /// Checks every show for new episodes (all of them when `force`, as for
     /// pull to refresh) and rebuilds the queue.
     func refresh(force: Bool = false) async {
