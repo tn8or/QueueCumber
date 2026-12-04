@@ -50,4 +50,4 @@ If you ship a fork, please:
 
 - Every source file starts with the MPL 2.0 header; please add it to new files.
 - No analytics, crash reporting or other third-party SDKs.
-- Pull requests run the full test suite in CI. Branches in this repository build on the project's self-hosted Mac; pull requests from forks build on a GitHub-hosted runner, after a maintainer approves the run.
+- Pull requests run the full test suite in CI. Branches in this repository build on the project's self-hosted Mac; pull requests from forks build on a GitHub-hosted runner, after a maintainer approves the run. Setting the repository variable `CI_RUNNER` to `github` sends every run to GitHub-hosted runners, for when the Mac is away.

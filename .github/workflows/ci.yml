@@ -22,7 +22,9 @@ jobs:
     # Mac (about 3x faster than a GitHub-hosted runner). PRs from forks
     # never touch it: they run on a GitHub-hosted runner (free for public
     # repositories), after a maintainer approves the run.
-    runs-on: ${{ fromJSON((github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS"]' || '"macos-26"') }}
+    # Set the repository variable CI_RUNNER to "github" to send every run to
+    # GitHub-hosted runners, e.g. while the Mac is asleep or away.
+    runs-on: ${{ fromJSON((vars.CI_RUNNER != 'github' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && '["self-hosted","macOS"]' || '"macos-26"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
