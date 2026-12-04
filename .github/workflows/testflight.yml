@@ -93,12 +93,19 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
           }
           trap 'ci/signing-keychain.sh restore' EXIT
-          if ! archive; then
-            # On the first run Xcode has just created the development key;
-            # allow codesign to use it, then try once more.
-            echo "::notice::Archive failed; allowing codesign to use new keys and retrying once."
-            ci/signing-keychain.sh allow-codesign
-            archive
+          LOG="$RUNNER_TEMP/archive.log"
+          set -o pipefail
+          if ! archive 2>&1 | tee "$LOG"; then
+            # On the first run Xcode has just created the development key and
+            # codesign may not be allowed to use it yet. Only that failure is
+            # retried, once; anything else fails straight away.
+            if grep -qE "User interaction is not allowed|errSecInternalComponent" "$LOG"; then
+              echo "::notice::Keychain access was refused; allowing codesign to use the new key and retrying once."
+              ci/signing-keychain.sh allow-codesign
+              archive
+            else
+              exit 1
+            fi
           fi
 
       - name: Upload to TestFlight

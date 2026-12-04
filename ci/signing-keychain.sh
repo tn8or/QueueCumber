@@ -72,7 +72,7 @@ use() {
 
 allow_codesign() {
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
-    -k "$(cat "$DIR/keychain-password")" "$KC" >/dev/null
+    -k "$(cat "$DIR/keychain-password")" "$KC" > /dev/null   # stdout lists every key; errors still show
 }
 
 case "${1:-}" in
