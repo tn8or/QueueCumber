@@ -12,11 +12,15 @@ struct QueuecumberApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var model = UITestSeed.isActive ? UITestSeed.makeModel() : AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(AccentChoice.storageKey) private var accent = AccentChoice.cucumber
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
+                .tint(accent.color)
+                .onAppear { accent.applyToWindows() }
+                .onChange(of: accent) { _, choice in choice.applyToWindows() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { Self.scheduleRefresh() }
