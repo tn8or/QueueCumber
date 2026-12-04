@@ -104,3 +104,61 @@ extension Library {
         }
     }
 }
+
+// MARK: Rebuilding the queue
+
+/// What the queue ranking needs, read in the same transaction that writes
+/// the new queue.
+public struct QueueInputs: Sendable {
+    /// Episodes that could be in the queue: unplayed ones from subscribed
+    /// shows published within the window, plus anything started or already
+    /// queued.
+    public var candidates: [Episode]
+    public var playStates: [String: PlayState]
+    public var history: [ListeningEvent]
+    public var queue: [QueueEntry]
+}
+
+extension Library {
+    /// Rebuilds the queue in one transaction: reads the inputs, lets `build`
+    /// order them, and writes the result (keeping each entry's origin and
+    /// pin). A concurrent queue change can't be overwritten by a stale read.
+    public func updateQueue(
+        window: TimeInterval = 90 * 86_400,
+        historySince: Date,
+        now: Date = Date(),
+        _ build: (QueueInputs) throws -> [String]
+    ) throws {
+        try db.write { db in
+            let queue = try QueueEntry.order(Column("position")).fetchAll(db)
+            let states = Dictionary(
+                try PlayState.fetchAll(db).map { ($0.episodeKey, $0) },
+                uniquingKeysWith: { first, _ in first }
+            )
+            let started = states.values.filter { $0.completedAt == nil && $0.position > 0 }.map(\.episodeKey)
+            let cutoff = now.addingTimeInterval(-window)
+            let recent = try Episode.fetchAll(db, sql: """
+                SELECT episode.* FROM episode
+                JOIN podcast ON podcast.key = episode.podcastKey
+                LEFT JOIN playState ON playState.episodeKey = episode.key
+                WHERE podcast.unsubscribedAt IS NULL
+                  AND playState.completedAt IS NULL
+                  AND COALESCE(episode.publishedAt, episode.firstSeenAt) >= ?
+                """, arguments: [cutoff])
+            let extraKeys = Set(queue.map(\.episodeKey) + started).subtracting(recent.map(\.key))
+            let extra = extraKeys.isEmpty ? [] : try Episode.fetchAll(db, keys: Array(extraKeys))
+            let history = try ListeningEvent.filter(Column("at") >= historySince).order(Column("at")).fetchAll(db)
+
+            let order = try build(QueueInputs(candidates: recent + extra, playStates: states, history: history, queue: queue))
+
+            let existing = Dictionary(queue.map { ($0.episodeKey, $0) }, uniquingKeysWith: { first, _ in first })
+            try QueueEntry.deleteAll(db)
+            var seen = Set<String>()
+            for key in order where seen.insert(key).inserted {
+                var entry = existing[key] ?? QueueEntry(episodeKey: key, position: 0)
+                entry.position = seen.count - 1
+                try entry.insert(db)
+            }
+        }
+    }
+}

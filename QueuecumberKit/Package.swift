@@ -32,7 +32,7 @@ let package = Package(
         ),
         .target(
             name: "Refresh",
-            dependencies: ["Feeds", "Storage"]
+            dependencies: ["Feeds", "Storage", "Queue"]
         ),
         .target(name: "Queue"),
         .target(
@@ -62,7 +62,7 @@ let package = Package(
         ),
         .testTarget(
             name: "RefreshTests",
-            dependencies: ["Refresh", "Storage", "Feeds"]
+            dependencies: ["Refresh", "Storage", "Feeds", "Queue"]
         ),
     ]
 )
