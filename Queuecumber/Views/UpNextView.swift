@@ -87,6 +87,8 @@ struct EpisodeRow: View {
             .foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
+        // The whole row is tappable, not just the text.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
