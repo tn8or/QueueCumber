@@ -108,6 +108,16 @@ struct PlaybackControllerTests {
         #expect(try library.listeningEvents().map(\.kind) == [.started])
     }
 
+    @Test func pausingAndResumingRecordsOneStart() throws {
+        let player = controller()
+        try player.play(keys[0])
+        player.pause()
+        player.resume()
+        player.togglePlayPause()
+        player.togglePlayPause()
+        #expect(try library.listeningEvents().filter { $0.kind == .started }.count == 1)
+    }
+
     @Test func finishedEpisodeStartsFromTheTop() throws {
         try library.savePosition(3500, for: keys[0], at: now)
         try library.markCompleted(keys[0], at: now)

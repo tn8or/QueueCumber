@@ -66,6 +66,9 @@ public final class PlaybackController {
     @ObservationIgnored private let clock: () -> Date
     @ObservationIgnored private var sleepDeadline: Date?
     @ObservationIgnored private var completedThisPlay = false
+    /// `.started` is recorded once per opened episode, not on every resume,
+    /// so the ranking isn't skewed by pauses.
+    @ObservationIgnored private var startedThisPlay = false
 
     /// - Parameter mediaURL: where to play an episode from: its downloaded
     ///   file when there is one, otherwise its enclosure URL.
@@ -106,6 +109,7 @@ public final class PlaybackController {
 
         current = episode
         completedThisPlay = false
+        startedThisPlay = false
         isPlaying = false
         engine.load(mediaURL(episode), startAt: start)
         if playing { resume() }
@@ -122,10 +126,13 @@ public final class PlaybackController {
         guard let episode = current, !isPlaying else { return }
         engine.play(rate: Float(speed))
         isPlaying = true
-        try? library.record(ListeningEvent(
-            episodeKey: episode.key, podcastKey: episode.podcastKey, kind: .started, at: clock(),
-            position: engine.currentTime
-        ))
+        if !startedThisPlay {
+            startedThisPlay = true
+            try? library.record(ListeningEvent(
+                episodeKey: episode.key, podcastKey: episode.podcastKey, kind: .started, at: clock(),
+                position: engine.currentTime
+            ))
+        }
     }
 
     public func pause() {

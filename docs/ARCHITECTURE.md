@@ -21,6 +21,7 @@ One local Swift package, `QueuecumberKit`, holds everything that isn't UI, so it
 | `Storage` | GRDB database, schema migrations, record types |
 | `Feeds` | Fetch and parse RSS/Atom + Podcasting 2.0 tags, conditional GET, URL normalisation |
 | `Queue` | Ranking and queue maintenance (pure functions over records) |
+| `Playback` | `PlaybackController` over a `PlayerEngine` protocol: position, played state, speed, sleep timer, listening events |
 | `Downloads` | Background `URLSession`, download policy, storage cap, cleanup |
 | `Sync` | `CKSyncEngine` mapping between local records and CloudKit |
 | `Search` | Podcast Index / Apple search clients (POD-11) |
