@@ -19,21 +19,23 @@ concurrency:
 jobs:
   build-and-test:
     # Pushes and PRs from this repository run on the project's self-hosted
-    # Mac. PRs from forks never touch it: they run on a GitHub-hosted runner
-    # (and need a maintainer's approval first; see docs/developers.md).
+    # Mac (about 3x faster than a GitHub-hosted runner). PRs from forks
+    # never touch it: they run on a GitHub-hosted runner (free for public
+    # repositories), after a maintainer approves the run.
     runs-on: ${{ fromJSON((github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS"]' || '"macos-26"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
       - name: Select newest stable Xcode
+        id: xcode
         # DEVELOPER_DIR instead of `sudo xcode-select`, so it works without
         # admin rights on a self-hosted Mac too.
         run: |
           # Sort by each Xcode's own version, not its path, and skip betas.
           XCODE=$(for d in /Applications/Xcode*.app ~/Applications/Xcode*.app; do
                     [ -d "$d" ] || continue
-                    case "$(basename "$d")" in *[Bb]eta*) continue ;; esac
+                    if basename "$d" | grep -qi beta; then continue; fi
                     v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$d/Contents/Info.plist" 2>/dev/null) || continue
                     echo "$v $d"
                   done | sort -V | tail -1 | cut -d' ' -f2-)
@@ -50,13 +52,30 @@ jobs:
           echo "Using $DEV"
           echo "DEVELOPER_DIR=$DEV" >> "$GITHUB_ENV"
           DEVELOPER_DIR="$DEV" xcodebuild -version
+          echo "version=$(DEVELOPER_DIR="$DEV" xcodebuild -version | head -1 | tr ' ' '-')" >> "$GITHUB_OUTPUT"
           # A runner service on a self-hosted Mac may start without Homebrew on its PATH.
           if [ -d /opt/homebrew/bin ]; then echo /opt/homebrew/bin >> "$GITHUB_PATH"; fi
 
+      - name: Choose build folders
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = "self-hosted" ]; then
+            # Kept between runs, outside the checkout (which is cleaned), one
+            # folder per runner so two runners on one Mac don't clash.
+            BUILD="$HOME/Library/Caches/queuecumber-ci/$RUNNER_NAME"
+          else
+            # Fork PRs on a GitHub-hosted runner build from scratch.
+            BUILD="$GITHUB_WORKSPACE/.ci-build"
+          fi
+          mkdir -p "$BUILD"
+          echo "BUILD_DIR=$BUILD" >> "$GITHUB_ENV"
+
       - name: Test QueuecumberKit
-        run: swift test --package-path QueuecumberKit
+        run: swift test --package-path QueuecumberKit --scratch-path "$BUILD_DIR/swiftpm"
 
       - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: command -v xcodegen || brew install xcodegen
 
       - name: Generate project

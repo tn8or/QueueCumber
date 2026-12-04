@@ -21,3 +21,4 @@ Package.resolved
 
 # Private test data (e.g. real subscription lists). Never commit.
 QueuecumberKit/LocalFixtures/
+.ci-build/
