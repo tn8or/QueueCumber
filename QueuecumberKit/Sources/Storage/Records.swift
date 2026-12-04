@@ -39,6 +39,9 @@ public struct Podcast: Codable, Equatable, Sendable, FetchableRecord, Persistabl
     public var playbackSpeed: Double
     public var subscribedAt: Date
     public var unsubscribedAt: Date?
+    /// When the last refresh failed with a network error (offline, timeout,
+    /// unreachable host). Cleared by the next answer from the feed's host.
+    public var lastNetworkFailureAt: Date?
 
     public init(
         key: String,
@@ -56,7 +59,8 @@ public struct Podcast: Codable, Equatable, Sendable, FetchableRecord, Persistabl
         alwaysMaxEpisodes: Int = 3,
         playbackSpeed: Double = 1.0,
         subscribedAt: Date,
-        unsubscribedAt: Date? = nil
+        unsubscribedAt: Date? = nil,
+        lastNetworkFailureAt: Date? = nil
     ) {
         self.key = key
         self.feedURL = feedURL
@@ -74,6 +78,7 @@ public struct Podcast: Codable, Equatable, Sendable, FetchableRecord, Persistabl
         self.playbackSpeed = playbackSpeed
         self.subscribedAt = subscribedAt
         self.unsubscribedAt = unsubscribedAt
+        self.lastNetworkFailureAt = lastNetworkFailureAt
     }
 }
 

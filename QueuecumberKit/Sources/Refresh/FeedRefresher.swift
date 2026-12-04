@@ -34,6 +34,13 @@ public struct RefreshSchedule: Equatable, Sendable {
     /// Whether `podcast` should be fetched now. `newestEpisode` is the
     /// publish date of its newest known episode.
     public func isDue(_ podcast: Podcast, newestEpisode: Date?, now: Date) -> Bool {
+        // A host that couldn't be reached is tried again after
+        // `minimumInterval`, whatever the other rules say: an offline app
+        // open doesn't cost a quiet show a whole day, and a dead host isn't
+        // retried on every refresh.
+        if let failed = podcast.lastNetworkFailureAt {
+            return now.timeIntervalSince(failed) >= minimumInterval
+        }
         guard let last = podcast.lastRefreshAt else { return true }
         let elapsed = now.timeIntervalSince(last)
         if podcast.status != .ok { return elapsed >= failedInterval }

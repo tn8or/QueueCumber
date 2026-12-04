@@ -50,7 +50,7 @@ Downloads clean up after themselves:
 
 ## "Not available securely"
 
-Queuecumber only connects over encrypted connections. If a show's feed is only offered over plain `http://`, Queuecumber tries the secure address first. If that doesn't work either, the show is marked **Not available securely** and isn't updated. Ask the show's host to offer an https feed.
+Queuecumber only connects over encrypted connections. If a show's feed is only offered over plain `http://`, Queuecumber tries the secure address instead. If the host doesn't offer a secure connection there, the show is marked **Not available securely** and isn't updated. If the secure address answers with an error instead, the show is shown as broken, like any feed that stops working. Ask the show's host to offer an https feed.
 
 ## Sync between devices
 
