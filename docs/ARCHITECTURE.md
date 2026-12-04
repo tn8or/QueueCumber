@@ -67,11 +67,13 @@ Device settings (Wi-Fi only, auto-download, X, cap, manual-download expiry, auto
 - **Queue mode is a per-device switch:**
   - **Shared queue:** the device joins one queue shared by every device that has it switched on. That queue is a single `SharedQueue` record holding the ordered episode keys, manual edits and pins. Whichever device re-ranks or edits it writes the new order.
   - **Separate queue** (default): the device keeps its own queue, ranked locally. Listening history still syncs, so the show affinity is learnt from everything you hear, while the order and manual edits stay on this device.
-- Conflicts are resolved per record type:
-  - `PlayState`: the most recent `lastPlayedAt` wins.
-  - `Subscription`: last writer wins per field.
+- **Change tracking:** SQLite triggers note every change to a synced row in a `syncChange` table, whichever code made it. Changes that came from iCloud are applied with tracking switched off, so they aren't sent back. Columns that only describe the feed (title, validators, refresh status) don't count as changes.
+- **Conflicts:** the later change wins, per record, by when the change was made on the device. A change waiting to be sent that is newer than the one coming in is kept and sent instead.
+  - `PlayState`: in practice the most recent play wins.
+  - `Subscription`: the subscription and the user's settings (download policy, max episodes, speed) travel as one record.
   - `ListeningEvent`: append-only, so it cannot conflict.
-  - `SharedQueue`: last writer wins for the order. Manual edits from both sides are merged before the losing side re-ranks, so a manual change is never silently dropped.
+  - `SharedQueue`: last writer wins for the order. A device whose own edit lost keeps its manual places that the shared queue lacks and sends the merged queue back, so a manual change is never silently dropped.
+- **First sync:** everything on the device is queued, dated by when it actually happened (last play, event time), so newer data already in iCloud still wins.
 - Growth: events older than 180 days are compacted into per-show totals, locally and in CloudKit.
 - Turning sync off stops the engine and keeps local data. A separate "Remove iCloud data" button deletes the zone.
 

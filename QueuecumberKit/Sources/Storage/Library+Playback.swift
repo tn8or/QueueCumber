@@ -77,16 +77,27 @@ extension Library {
     /// get `newOrigin`.
     public func setQueue(_ episodeKeys: [String], newOrigin: QueueOrigin = .auto) throws {
         try db.write { db in
-            let existing = Dictionary(
-                try QueueEntry.fetchAll(db).map { ($0.episodeKey, $0) },
-                uniquingKeysWith: { first, _ in first }
-            )
-            try QueueEntry.deleteAll(db)
-            var seen = Set<String>()
-            for key in episodeKeys where seen.insert(key).inserted {
-                var entry = existing[key] ?? QueueEntry(episodeKey: key, position: 0, origin: newOrigin)
-                entry.position = seen.count - 1
-                try entry.insert(db)
+            try Self.writeQueue(db, episodeKeys, existing: try QueueEntry.fetchAll(db), newOrigin: newOrigin)
+        }
+    }
+
+    /// Writes the queue in `order`, touching only the rows that change, so
+    /// entries that only moved aren't seen by sync as removed and re-added.
+    static func writeQueue(_ db: Database, _ order: [String], existing: [QueueEntry], newOrigin: QueueOrigin) throws {
+        var wanted: [String] = []
+        var seen = Set<String>()
+        for key in order where seen.insert(key).inserted { wanted.append(key) }
+        let byKey = Dictionary(existing.map { ($0.episodeKey, $0) }, uniquingKeysWith: { first, _ in first })
+        for entry in existing where !seen.contains(entry.episodeKey) {
+            try entry.delete(db)
+        }
+        for (position, key) in wanted.enumerated() {
+            if var entry = byKey[key] {
+                guard entry.position != position else { continue }
+                entry.position = position
+                try entry.update(db)
+            } else {
+                try QueueEntry(episodeKey: key, position: position, origin: newOrigin).insert(db)
             }
         }
     }
@@ -156,14 +167,7 @@ extension Library {
 
             let order = try build(QueueInputs(candidates: recent + extra, playStates: states, history: history, queue: queue))
 
-            let existing = Dictionary(queue.map { ($0.episodeKey, $0) }, uniquingKeysWith: { first, _ in first })
-            try QueueEntry.deleteAll(db)
-            var seen = Set<String>()
-            for key in order where seen.insert(key).inserted {
-                var entry = existing[key] ?? QueueEntry(episodeKey: key, position: 0)
-                entry.position = seen.count - 1
-                try entry.insert(db)
-            }
+            try Self.writeQueue(db, order, existing: queue, newOrigin: .auto)
         }
     }
 }
