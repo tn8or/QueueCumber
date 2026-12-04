@@ -133,7 +133,7 @@ jobs:
             base64 -i "${f%.png}.jpg" | fold -w 1000
             echo "SCREENSHOT-END"
           done
-          [ -f screenshots/manifest.json ] && cat screenshots/manifest.json
+          if [ -f screenshots/manifest.json ]; then cat screenshots/manifest.json; fi
 
       - name: Upload UI test screenshots
         if: always()
