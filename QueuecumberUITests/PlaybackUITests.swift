@@ -148,6 +148,19 @@ final class PlaybackUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.descendants(matching: .any)["nowPlaying.fullScreenVideo"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["nowPlaying.title"].exists)
+        // Let the rotation finish before looking at it.
+        let landscape = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                let frame = self.app.windows.firstMatch.frame
+                return frame.width > frame.height
+            },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 5), .completed)
+        sleep(1)
+        let video = app.descendants(matching: .any)["nowPlaying.fullScreenVideo"].frame
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThan(video.width, window.width * 0.9, "the video should fill the width")
         screenshot("13 Video, landscape")
 
         // Back upright, the full player returns.
