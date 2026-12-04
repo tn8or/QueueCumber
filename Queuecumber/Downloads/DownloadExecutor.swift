@@ -81,9 +81,10 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
         var running: [String: URLSessionTask] = [:]
         for task in await session.allTasks where task.state == .running || task.state == .suspended {
             guard let parsed = Self.parse(task.taskDescription) else { continue }
-            // A transfer started under the other Wi-Fi setting is restarted
-            // with the current one.
-            if let record = byKey[parsed.key], parsed.anyNetwork != Self.anyNetwork(record, wifiOnly: wifiOnly) {
+            if let record = byKey[parsed.key], let started = parsed.anyNetwork,
+               Self.needsRestart(startedOnAnyNetwork: started,
+                                 nowAnyNetwork: Self.anyNetwork(record, wifiOnly: wifiOnly),
+                                 bytesReceived: task.countOfBytesReceived) {
                 task.cancel()
                 continue
             }
@@ -131,11 +132,21 @@ final class DownloadExecutor: NSObject, URLSessionDownloadDelegate, @unchecked S
         "\(episodeKey)\n\(anyNetwork ? "any" : "wifi")"
     }
 
-    static func parse(_ description: String?) -> (key: String, anyNetwork: Bool)? {
+    /// Whether a transfer must start over after the Wi-Fi setting changed.
+    /// Stricter: yes, so it stops using mobile data. Looser: only while it's
+    /// still waiting (nothing received), so progress on Wi-Fi isn't thrown away.
+    static func needsRestart(startedOnAnyNetwork: Bool, nowAnyNetwork: Bool, bytesReceived: Int64) -> Bool {
+        if startedOnAnyNetwork && !nowAnyNetwork { return true }
+        if !startedOnAnyNetwork && nowAnyNetwork { return bytesReceived == 0 }
+        return false
+    }
+
+    /// The episode key and, when recorded, the network rule of a transfer.
+    static func parse(_ description: String?) -> (key: String, anyNetwork: Bool?)? {
         guard let description, !description.isEmpty else { return nil }
         guard let split = description.lastIndex(of: "\n") else {
-            // Started by an older build, before the rule was recorded.
-            return (description, false)
+            // Started before the rule was recorded: leave it as it is.
+            return (description, nil)
         }
         return (String(description[..<split]), description[description.index(after: split)...] == "any")
     }
