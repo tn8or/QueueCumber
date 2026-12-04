@@ -91,7 +91,8 @@ extension Library {
 
     // MARK: Play state
 
-    /// Marks an episode as played to the end.
+    /// Marks an episode as played to the end. The position goes back to the
+    /// start, so playing it again begins from the top.
     public func markCompleted(_ episodeKey: String, at date: Date = Date()) throws {
         try db.write { db in
             try db.execute(
@@ -99,6 +100,7 @@ extension Library {
                 INSERT INTO playState (episodeKey, position, completedAt, lastPlayedAt)
                 VALUES (?, 0, ?, ?)
                 ON CONFLICT(episodeKey) DO UPDATE SET completedAt = excluded.completedAt,
+                                                      position = 0,
                                                       lastPlayedAt = excluded.lastPlayedAt
                 """,
                 arguments: [episodeKey, date, date]

@@ -7,13 +7,14 @@ import PackageDescription
 
 let package = Package(
     name: "QueuecumberKit",
-    platforms: [.iOS("26.0"), .macOS("26.0")],
+    platforms: [.iOS("26.0"), .tvOS("26.0"), .macOS("26.0")],
     products: [
         .library(name: "Feeds", targets: ["Feeds"]),
         .library(name: "Storage", targets: ["Storage"]),
         .library(name: "Downloads", targets: ["Downloads"]),
         .library(name: "Refresh", targets: ["Refresh"]),
         .library(name: "Queue", targets: ["Queue"]),
+        .library(name: "Playback", targets: ["Playback"]),
     ],
     dependencies: [
         // The only third-party dependency (MIT). See docs/ARCHITECTURE.md.
@@ -34,10 +35,18 @@ let package = Package(
             dependencies: ["Feeds", "Storage"]
         ),
         .target(name: "Queue"),
+        .target(
+            name: "Playback",
+            dependencies: ["Storage"]
+        ),
         .testTarget(
             name: "FeedsTests",
             dependencies: ["Feeds"],
             resources: [.copy("Fixtures")]
+        ),
+        .testTarget(
+            name: "PlaybackTests",
+            dependencies: ["Playback", "Storage", "Feeds"]
         ),
         .testTarget(
             name: "QueueTests",

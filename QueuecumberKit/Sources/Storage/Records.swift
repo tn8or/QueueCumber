@@ -195,3 +195,81 @@ public struct DownloadRecord: Codable, Equatable, Sendable, FetchableRecord, Per
         self.failedAt = failedAt
     }
 }
+
+// MARK: Playback
+
+/// Where an episode was left, and whether it was played to the end.
+public struct PlayState: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "playState"
+
+    public var episodeKey: String
+    /// Seconds into the episode.
+    public var position: TimeInterval
+    public var completedAt: Date?
+    public var lastPlayedAt: Date?
+
+    public init(episodeKey: String, position: TimeInterval = 0, completedAt: Date? = nil, lastPlayedAt: Date? = nil) {
+        self.episodeKey = episodeKey
+        self.position = position
+        self.completedAt = completedAt
+        self.lastPlayedAt = lastPlayedAt
+    }
+}
+
+/// What the user did with an episode; the queue ranking learns from these.
+public enum ListeningEventKind: String, Codable, Sendable, DatabaseValueConvertible {
+    case started, finished, skipped, abandoned, removedFromQueue, movedUp, movedDown
+}
+
+/// One entry in the append-only listening history.
+public struct ListeningEvent: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "listeningEvent"
+
+    public var id: String
+    public var episodeKey: String
+    public var podcastKey: String
+    public var kind: ListeningEventKind
+    public var at: Date
+    public var position: TimeInterval?
+
+    public init(
+        id: String = UUID().uuidString,
+        episodeKey: String,
+        podcastKey: String,
+        kind: ListeningEventKind,
+        at: Date,
+        position: TimeInterval? = nil
+    ) {
+        self.id = id
+        self.episodeKey = episodeKey
+        self.podcastKey = podcastKey
+        self.kind = kind
+        self.at = at
+        self.position = position
+    }
+}
+
+/// How an episode got into the queue.
+public enum QueueOrigin: String, Codable, Sendable, DatabaseValueConvertible {
+    /// Put there by the ranking.
+    case auto
+    /// Put there, or moved, by the user; the ranking never moves it.
+    case manual
+}
+
+/// One place in the queue.
+public struct QueueEntry: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord {
+    public static let databaseTableName = "queueEntry"
+
+    public var episodeKey: String
+    public var position: Int
+    public var origin: QueueOrigin
+    public var pinned: Bool
+
+    public init(episodeKey: String, position: Int, origin: QueueOrigin = .auto, pinned: Bool = false) {
+        self.episodeKey = episodeKey
+        self.position = position
+        self.origin = origin
+        self.pinned = pinned
+    }
+}
