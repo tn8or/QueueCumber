@@ -29,7 +29,13 @@ final class PlaybackUITests: XCTestCase {
 
     private func waitFor(_ predicate: String, _ element: XCUIElement, timeout: TimeInterval = 10) {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: timeout), .completed, "\(element) never matched \(predicate)")
+        let result = XCTWaiter.wait(for: [expectation], timeout: timeout)
+        if result != .completed {
+            // The whole accessibility tree, so the CI log shows what was on screen.
+            print("UI-TREE-BEGIN\n\(app.debugDescription)\nUI-TREE-END")
+            screenshot("failure")
+        }
+        XCTAssertEqual(result, .completed, "\(element) never matched \(predicate)")
     }
 
     func testPlayingThroughTheQueue() {

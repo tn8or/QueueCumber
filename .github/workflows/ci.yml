@@ -103,6 +103,16 @@ jobs:
             xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
           fi
           ls screenshots
+          # Small JPEG copies in the log too, base64, so they can be read
+          # where artifact storage isn't reachable.
+          for f in screenshots/*.png; do
+            [ -f "$f" ] || continue
+            sips -s format jpeg -s formatOptions 45 -Z 700 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "SCREENSHOT-BEGIN $(basename "${f%.png}")"
+            base64 -i "${f%.png}.jpg" | fold -w 1000
+            echo "SCREENSHOT-END"
+          done
+          [ -f screenshots/manifest.json ] && cat screenshots/manifest.json
 
       - name: Upload UI test screenshots
         if: always()
