@@ -18,10 +18,11 @@ concurrency:
 
 jobs:
   build-and-test:
-    # GitHub-hosted runners are free for public repositories. The steps
-    # below also work on a self-hosted Mac (no sudo, no jq), should the
-    # project ever need one again.
-    runs-on: macos-26
+    # Pushes and PRs from this repository run on the project's self-hosted
+    # Mac (about 3x faster than a GitHub-hosted runner). PRs from forks
+    # never touch it: they run on a GitHub-hosted runner (free for public
+    # repositories), after a maintainer approves the run.
+    runs-on: ${{ fromJSON((github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) && '["self-hosted","macOS"]' || '"macos-26"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -55,23 +56,33 @@ jobs:
           # A runner service on a self-hosted Mac may start without Homebrew on its PATH.
           if [ -d /opt/homebrew/bin ]; then echo /opt/homebrew/bin >> "$GITHUB_PATH"; fi
 
-      # Caches are written by main only and read by every PR, so a PR run
-      # starts from main's build products (GRDB, package checkouts) instead
-      # of from scratch, without each PR uploading its own copy.
+      # On GitHub-hosted runners, caches are written by main only and read
+      # by every PR, so a run starts from main's build products (GRDB,
+      # package checkouts) without each PR uploading its own copy.
+      - name: Choose build folders
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = "self-hosted" ]; then
+            # Kept between runs, outside the checkout (which is cleaned), one
+            # folder per runner so two runners on one Mac don't clash.
+            BUILD="$HOME/Library/Caches/queuecumber-ci/$RUNNER_NAME"
+          else
+            BUILD="$GITHUB_WORKSPACE/.ci-build"
+          fi
+          mkdir -p "$BUILD"
+          echo "BUILD_DIR=$BUILD" >> "$GITHUB_ENV"
+
       - name: Restore build caches
+        if: runner.environment == 'github-hosted'
         uses: actions/cache/restore@v4
         with:
-          path: |
-            QueuecumberKit/.build
-            DerivedData
-            SourcePackages
+          path: .ci-build
           key: build-${{ steps.xcode.outputs.version }}-${{ hashFiles('QueuecumberKit/Package.swift', 'project.yml') }}-${{ github.sha }}
           restore-keys: |
             build-${{ steps.xcode.outputs.version }}-${{ hashFiles('QueuecumberKit/Package.swift', 'project.yml') }}-
             build-${{ steps.xcode.outputs.version }}-
 
       - name: Test QueuecumberKit
-        run: swift test --package-path QueuecumberKit
+        run: swift test --package-path QueuecumberKit --scratch-path "$BUILD_DIR/swiftpm"
 
       - name: Install XcodeGen
         env:
@@ -113,13 +124,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
       - name: Save build caches
-        if: github.ref == 'refs/heads/main' && success()
+        if: runner.environment == 'github-hosted' && github.ref == 'refs/heads/main' && success()
         uses: actions/cache/save@v4
         with:
-          path: |
-            QueuecumberKit/.build
-            DerivedData
-            SourcePackages
+          path: .ci-build
           key: build-${{ steps.xcode.outputs.version }}-${{ hashFiles('QueuecumberKit/Package.swift', 'project.yml') }}-${{ github.sha }}
 
       - name: Delete the job's simulator
