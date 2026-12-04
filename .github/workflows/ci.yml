@@ -62,20 +62,26 @@ jobs:
       - name: Generate project
         run: xcodegen generate
 
-      - name: Pick an iPhone simulator
+      - name: Create a simulator for this job
+        # A fresh simulator per job: two runners on one Mac would otherwise
+        # share (and shut down, or reinstall on) the same device.
         run: |
           # python3 ships with Xcode; jq may not be installed on a self-hosted Mac.
-          UDID=$(xcrun simctl list devices available -j | xcrun python3 -c '
+          read -r RUNTIME DEVICE_TYPE < <(xcrun simctl list devices available -j | xcrun python3 -c '
           import json, sys
           devices = json.load(sys.stdin)["devices"]
-          phones = [d for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
-          print(phones[-1]["udid"] if phones else "")
-          ')
-          if [ -z "$UDID" ] || [ "$UDID" = "null" ]; then
-            echo "No iPhone simulator available" >&2
+          phones = [(runtime, d) for runtime, ds in devices.items() if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+          if phones:
+              runtime, device = phones[-1]
+              print(runtime, device["deviceTypeIdentifier"])
+          ') || true
+          if [ -z "$RUNTIME" ] || [ -z "$DEVICE_TYPE" ]; then
+            echo "::error::No iPhone simulator runtime available. Install one in Xcode › Settings › Components." >&2
             xcrun simctl list devices available
             exit 1
           fi
+          UDID=$(xcrun simctl create "CI-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" "$DEVICE_TYPE" "$RUNTIME")
+          echo "Created $UDID ($DEVICE_TYPE, $RUNTIME)"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
 
       - name: Build and test
@@ -85,3 +91,7 @@ jobs:
             -scheme Queuecumber \
             -destination "id=$SIM_UDID" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Delete the job's simulator
+        if: always() && env.SIM_UDID != ''
+        run: xcrun simctl delete "$SIM_UDID" || true
