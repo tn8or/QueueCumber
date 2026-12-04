@@ -270,6 +270,11 @@ struct CleanupTests {
         #expect(result.start.isEmpty)
     }
 
+    @Test func failedManualDownloadInTheQueueStaysManual() {
+        let result = plan(episodes: [ep("e1", of: "a")], queue: ["e1"], downloads: [dl("e1", .manual, state: .failed)])
+        #expect(result.start == [DownloadPlan.Start(episodeKey: "e1", origin: .manual)])
+    }
+
     @Test func failedManualDownloadsAreRetriedToo() {
         let result = plan(episodes: [ep("e1", of: "a")], downloads: [dl("e1", .manual, state: .failed)])
         #expect(result.start == [DownloadPlan.Start(episodeKey: "e1", origin: .manual)])

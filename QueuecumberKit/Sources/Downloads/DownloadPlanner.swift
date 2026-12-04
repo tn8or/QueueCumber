@@ -244,7 +244,10 @@ public enum DownloadPlanner {
             let size = estimatedBytes(episode)
             guard usedBytes + size <= settings.capBytes else { continue }
             usedBytes += size
-            plan.start.append(DownloadPlan.Start(episodeKey: key, origin: origin))
+            // A retried manual download stays manual, even if the queue
+            // wants it too, so it keeps the manual cleanup rules.
+            let keptOrigin: DownloadOrigin = origins[key] == .manual ? .manual : origin
+            plan.start.append(DownloadPlan.Start(episodeKey: key, origin: keptOrigin))
         }
 
         plan.remove = snapshot.downloads.map(\.episodeKey).filter { removing.contains($0) }
