@@ -102,7 +102,11 @@ final class NowPlayingCenter {
             loadingArtwork = url
             let store = model.artwork
             Task { [weak self] in
-                if await store.file(for: url) != nil { self?.update() }
+                let file = await store.file(for: url)
+                // Cleared either way: after a failure the next update asks
+                // again, and the store decides when to really retry.
+                if self?.loadingArtwork == url { self?.loadingArtwork = nil }
+                if file != nil { self?.update() }
             }
         }
         return nil
