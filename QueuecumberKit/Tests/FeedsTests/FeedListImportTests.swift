@@ -48,4 +48,20 @@ struct FeedListImportTests {
         #expect(FeedListImport.addresses(in: "hello world").isEmpty)
         #expect(FeedListImport.addresses(in: "<opml><body><outline").isEmpty)
     }
+
+    @Test func readsOPMLInItsOwnEncoding() throws {
+        let latin1 = """
+        <?xml version="1.0" encoding="ISO-8859-1"?>
+        <opml version="1.0"><body>
+          <outline text="Café Æblegrød" xmlUrl="https://example.com/cafe.xml"/>
+          <outline text="Øl" xmlUrl="https://example.com/ol.xml"/>
+        </body></opml>
+        """
+        let latin1Data = try #require(latin1.data(using: .isoLatin1))
+        #expect(FeedListImport.addresses(in: latin1Data) == ["https://example.com/cafe.xml", "https://example.com/ol.xml"])
+
+        let utf16 = latin1.replacingOccurrences(of: "ISO-8859-1", with: "UTF-16")
+        let utf16Data = try #require(utf16.data(using: .utf16)) // with a byte order mark
+        #expect(FeedListImport.addresses(in: utf16Data) == ["https://example.com/cafe.xml", "https://example.com/ol.xml"])
+    }
 }

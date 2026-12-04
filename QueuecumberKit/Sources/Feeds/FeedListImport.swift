@@ -11,22 +11,30 @@ public enum FeedListImport {
     /// addresses. Duplicates (by their normalised form) are left out, and
     /// the order is kept.
     public static func addresses(in data: Data) -> [String] {
-        if let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) {
-            return addresses(in: text)
-        }
-        return []
+        // An OPML file goes to the XML parser as it is, so it's read in the
+        // encoding its own declaration names (Latin-1, UTF-16 …).
+        let outlines = OPMLReader.feedURLs(in: data)
+        if !outlines.isEmpty { return valid(outlines) }
+        let text = String(data: data, encoding: .utf8)
+            ?? (data.starts(with: [0xFF, 0xFE]) || data.starts(with: [0xFE, 0xFF]) ? String(data: data, encoding: .utf16) : nil)
+            ?? String(data: data, encoding: .isoLatin1)
+        return text.map { addresses(in: $0) } ?? []
     }
 
     public static func addresses(in text: String) -> [String] {
-        let candidates: [String]
         if text.range(of: "<opml", options: .caseInsensitive) != nil {
-            candidates = OPMLReader.feedURLs(in: Data(text.utf8))
-        } else {
-            // Anything separated by spaces, new lines, commas or semicolons.
-            candidates = text
-                .components(separatedBy: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;\"'<>")))
-                .filter { $0.contains("://") }
+            return valid(OPMLReader.feedURLs(in: Data(text.utf8)))
         }
+        // Anything separated by spaces, new lines, commas or semicolons.
+        let words = text
+            .components(separatedBy: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ",;\"'<>")))
+            .filter { $0.contains("://") }
+        return valid(words)
+    }
+
+    /// Feed addresses only, without duplicates (by their normalised form),
+    /// in their original order.
+    private static func valid(_ candidates: [String]) -> [String] {
         var seen = Set<URL>()
         var result: [String] = []
         for candidate in candidates {
