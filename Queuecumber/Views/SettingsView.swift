@@ -76,9 +76,6 @@ struct SettingsView: View {
                     Link("Source code", destination: URL(string: "https://github.com/tn8or/QueueCumber")!)
                 }
             }
-            // Rebuilt when the color changes, so menu pickers pick up the new
-            // window tint (AccentChoice.applyToWindows).
-            .id(accent)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
