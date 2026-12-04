@@ -86,7 +86,8 @@ final class PlaybackUITests: XCTestCase {
         app.buttons["nowPlaying.close"].tap()
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: episodeRow(0))
         XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 10), .completed)
-        XCTAssertTrue(episodeRow(1).exists)
+        // The list may still be redrawing as the player sheet closes.
+        XCTAssertTrue(episodeRow(1).waitForExistence(timeout: 5))
         XCTAssertTrue(episodeRow(2).exists)
         screenshot("06 Queue after")
     }
