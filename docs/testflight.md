@@ -1,0 +1,58 @@
+---
+layout: page
+title: TestFlight builds
+permalink: /testflight.html
+---
+<!-- This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+
+How the official builds get to TestFlight. This is for the maintainer; forks use their own team and key.
+
+## How it works
+
+The **TestFlight** workflow (`.github/workflows/testflight.yml`) is started by hand from the Actions tab. It runs only from `main` and only on the project's own Mac. It:
+
+1. builds a Release archive with the build number `100 + run number`, so each upload is higher than the last;
+2. signs it with Xcode's cloud signing, using an App Store Connect API key;
+3. uploads it to App Store Connect (`ci/ExportOptions.plist`).
+
+Builds are marked **internal testing only**: they can go to the team's own testers, never to external testers or the App Store. Remove `testFlightInternalTestingOnly` from the export options for the first public beta.
+
+## One-time setup
+
+1. **API key.** In App Store Connect: *Users and Access › Integrations › App Store Connect API › Team Keys*, generate a key named `Queuecumber CI` with the **Admin** role. (xcodebuild's cloud signing only works with Admin keys.) Download the `.p8` file (it can only be downloaded once) and note the **Key ID** and the **Issuer ID** above the list.
+2. **Environment.** In the GitHub repository: *Settings › Environments › New environment* `testflight`. Under *Deployment branches and tags*, allow only `main`. Optionally add yourself as a required reviewer, so every upload waits for a click.
+3. **Secrets** in that environment (not repository secrets, so no other workflow can read them):
+   - `ASC_KEY_ID`: the Key ID;
+   - `ASC_ISSUER_ID`: the Issuer ID;
+   - `ASC_KEY_P8`: the whole contents of the `.p8` file, including the `BEGIN`/`END` lines.
+4. **Internal testers.** In App Store Connect › the app › *TestFlight › Internal Testing*, create a group (e.g. `Team`), add yourself, and turn on *Automatic distribution* so new builds arrive without a click.
+
+## Uploading a build
+
+*Actions › TestFlight › Run workflow* on `main`. Optionally write what to test. After the run, App Store Connect takes 10–30 minutes to process the build; then it appears in the TestFlight app.
+
+Export compliance is answered in the app itself (`ITSAppUsesNonExemptEncryption = NO`: it only uses https), so builds don't stop at that question.
+
+## If a run fails
+
+- **"No signing certificate" / "requires an Admin key"**: the key isn't Admin, or the secret is cut short. Re-create it as above.
+- **"Cloud signing permission error"**: in *Users and Access*, check the key's role is Admin and that it's a Team key, not an individual key.
+- **Build number already used**: re-run the workflow; each run has a new number.
+
+## Texts for TestFlight
+
+Only needed for external testing (internal testers need none). Drafts:
+
+**Beta app description**
+
+> Queuecumber is a podcast player that builds your listening queue for you, on your iPhone, from what you actually listen to. No account, no analytics, no tracking.
+
+**What to test** (first builds)
+
+> Add your shows (paste feed addresses, or import an OPML file), let the queue fill up, and listen as you normally would. Things to watch:
+> - Does Up Next put the episodes you'd want first?
+> - Do episodes download in the background, on Wi-Fi, and play offline?
+> - Lock screen, headphone and car controls.
+> - Anything that feels slow, confusing or wrong.
+
+**Feedback email:** t@tommyeriksen.dk

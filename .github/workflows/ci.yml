@@ -31,32 +31,7 @@ jobs:
 
       - name: Select newest stable Xcode
         id: xcode
-        # DEVELOPER_DIR instead of `sudo xcode-select`, so it works without
-        # admin rights on a self-hosted Mac too.
-        run: |
-          # Sort by each Xcode's own version, not its path, and skip betas.
-          XCODE=$(for d in /Applications/Xcode*.app ~/Applications/Xcode*.app; do
-                    [ -d "$d" ] || continue
-                    if basename "$d" | grep -qi beta; then continue; fi
-                    v=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$d/Contents/Info.plist" 2>/dev/null) || continue
-                    echo "$v $d"
-                  done | sort -V | tail -1 | cut -d' ' -f2-)
-          if [ -n "$XCODE" ]; then
-            DEV="$XCODE/Contents/Developer"
-          else
-            # Fall back to the machine's selected Xcode.
-            DEV=$(xcode-select -p 2>/dev/null || true)
-          fi
-          if [ -z "$DEV" ] || [ ! -x "$DEV/usr/bin/xcodebuild" ]; then
-            echo "::error::No full Xcode found on this runner (only Command Line Tools, or nothing). Install Xcode with an iOS simulator runtime." >&2
-            exit 1
-          fi
-          echo "Using $DEV"
-          echo "DEVELOPER_DIR=$DEV" >> "$GITHUB_ENV"
-          DEVELOPER_DIR="$DEV" xcodebuild -version
-          echo "version=$(DEVELOPER_DIR="$DEV" xcodebuild -version | head -1 | tr ' ' '-')" >> "$GITHUB_OUTPUT"
-          # A runner service on a self-hosted Mac may start without Homebrew on its PATH.
-          if [ -d /opt/homebrew/bin ]; then echo /opt/homebrew/bin >> "$GITHUB_PATH"; fi
+        uses: ./.github/actions/select-xcode
 
       - name: Choose build folders
         run: |
