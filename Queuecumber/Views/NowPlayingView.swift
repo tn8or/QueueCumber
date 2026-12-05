@@ -143,7 +143,10 @@ private struct ProgressSection: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
-            let duration = model.engine.duration ?? 0
+            // Until the player has loaded the item (say, a position synced
+            // from another device, not yet played here), use the length
+            // the feed gives, so the scrubber isn't drawn as full.
+            let duration = model.engine.duration ?? model.playback.current?.duration ?? 0
             let elapsed = scrubbing ?? model.engine.currentTime
             VStack(spacing: 4) {
                 Slider(
