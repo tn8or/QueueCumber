@@ -28,9 +28,12 @@ struct SettingsView: View {
                     Picker("Skip back", selection: $model.playbackSettings.skipBack) {
                         ForEach(Self.skipChoices, id: \.self) { Text("\(Int($0)) seconds").tag($0) }
                     }
+                    // Menu pickers keep the colour they were made with; make them anew when it changes.
+                    .id(accent)
                     Picker("Skip forward", selection: $model.playbackSettings.skipForward) {
                         ForEach(Self.skipChoices, id: \.self) { Text("\(Int($0)) seconds").tag($0) }
                     }
+                    .id(accent)
                     Toggle("Next/previous buttons skip episodes", isOn: $model.playbackSettings.buttonsSkipEpisodes)
                 }
 
@@ -42,6 +45,7 @@ struct SettingsView: View {
                             Text(bytes, format: .byteCount(style: .file)).tag(bytes)
                         }
                     }
+                    .id(accent)
                     Picker("Keep manual downloads", selection: $model.downloadSettings.keepManualDays) {
                         ForEach(Self.keepChoices, id: \.self) { days in
                             if let days {
@@ -51,6 +55,7 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    .id(accent)
                 } header: {
                     Text("Downloads")
                 } footer: {
@@ -112,6 +117,7 @@ struct SettingsView: View {
                     Link("Source code", destination: URL(string: "https://github.com/tn8or/QueueCumber")!)
                 }
             }
+            .tint(accent.color)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
