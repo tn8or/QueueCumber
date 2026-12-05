@@ -54,9 +54,20 @@ All IDs are deterministic, so two devices create the same IDs for the same show 
 | `podcast` | key, feedURL, title, author, artworkURL, podcastGUID, etag, lastModified, lastRefreshAt, **downloadPolicy** (`followQueue` / `always` / `never`), **alwaysMaxEpisodes** (default 3), **playbackSpeed** (default 1.0), subscribedAt | Subscription, title, downloadPolicy, alwaysMaxEpisodes and playbackSpeed |
 | `episode` | key, podcastKey, guid, title, publishedAt, duration, enclosureURL, enclosureLength, mimeType, summary, artworkURL (the episode's own image; the show's is used when empty) | **No.** Rebuilt from the feeds on each device |
 | `playState` | episodeKey, position, completedAt, lastPlayedAt | Yes |
-| `listeningEvent` | id, episodeKey, podcastKey, kind (`started`, `finished`, `skipped`, `abandoned`, `removedFromQueue`, `movedUp`, `movedDown`, `dismissed`: "Skip This Episode", out of the queue without counting against the show), at, position | Yes (append-only) |
-| `queueEntry` | episodeKey, position, origin (`auto` / `manual`), pinned | Only in shared-queue mode (see Sync) |
+| `listeningEvent` | id, episodeKey, podcastKey, kind (`started`, `finished`, `skipped`, `abandoned`, `removedFromQueue`, `movedUp`, `movedDown`, `dismissed`: "Skip This Episode", `switched`: left unfinished for another episode), at, position; context (see below): duration, source, queuePosition, queueReason, speed, route, device, timeZone | Yes (append-only) |
+| `queueEntry` | episodeKey, position, origin (`auto` / `manual`), pinned, reason (why the ranking put it there; device-local) | Only in shared-queue mode (see Sync), without reason |
 | `download` | episodeKey, state, localFile, bytes, origin (`auto` / `manual`), finishedAt | **No.** Device-local |
+
+### Listening context
+
+Each listening event also records its context, so later on-device learning can find deeper patterns (time of day, commute, show fatigue) without a new schema. Every field is optional: older events, and events from older app versions, don't have it.
+
+- **duration**: the episode's length, so position reads as a share heard.
+- **source**: where the user did it: `upNext`, `latest`, `show`, `player`, `carPlay`, `remote` (headphones, lock screen, car buttons), `automatic` (an episode ended), `other`. For `finished`, where the episode was started.
+- **queuePosition** and **queueReason**: its place in Up Next at the time, and why it was there (`new`, `favouriteShow`, `inProgress`, `pinnedShow`, `explore`, `manual`). Recording the reason lets learning tell the user's own choices from the ranking's suggestions.
+- **speed**, **route** (`speaker`, `headphones`, `bluetooth`, `carPlay`, `airPlay`, `other`), **device** (`phone`, `pad`, `tv`, …) and **timeZone**, so `at` reads as local time.
+
+Raw events are kept: they're small, and learning needs them. A value a newer app version sends that this one doesn't know is left out, and the event is kept.
 
 Device settings (Wi-Fi only, auto-download, X, cap, manual-download expiry, autoplay, search provider, sync on/off, shared queue on/off) live in `UserDefaults` and are not synced.
 
@@ -77,7 +88,7 @@ Device settings (Wi-Fi only, auto-download, X, cap, manual-download expiry, auto
   - `ListeningEvent`: append-only, so it cannot conflict.
   - `SharedQueue`: last writer wins for the order. A device whose own edit lost keeps its manual places that the shared queue lacks and sends the merged queue back, so a manual change is never silently dropped.
 - **First sync:** everything on the device is queued, dated by when it actually happened (last play, event time), so newer data already in iCloud still wins.
-- Growth: events older than 180 days are compacted into per-show totals, locally and in CloudKit.
+- Growth: listening events are a few hundred bytes each and are kept whole, locally and in CloudKit, for later on-device learning. The ranking only reads the last 180 days.
 - Turning sync off stops the engine and keeps local data. A separate "Remove iCloud data" button deletes the zone.
 
 ## Feed refresh
@@ -109,7 +120,20 @@ The app has the CarPlay audio entitlement. A `CPTemplateApplicationScene` (decla
 
 Plain, explainable rules, with no on-device ML yet. Each new or unplayed episode gets a score:
 
-- **Show affinity:** finished minus abandoned/skipped episodes of the show, decayed over about 60 days. Manual "move up" and "move down" count as extra signal.
+- **Show affinity:** the show's listening signals, decayed over about 60 days:
+
+  | What you did | Counts |
+  |---|---|
+  | Heard to the end (the played rule above) | +1 |
+  | Skipped in the player, less than halfway in | −1 |
+  | Skipped in the player, halfway or more | 0 (you heard most of it; often just the outro) |
+  | Chose another episode midway (`switched`) | 0, however far in: it stays in the queue, started |
+  | "Skip This Episode", less than halfway in | −0.3 |
+  | "Less From This Show" | −1 |
+  | Moved up / down by hand | +0.5 / −0.5 |
+
+  A skip or "Skip This Episode" of the exploration pick counts half: it was the ranking's idea, not yours.
+- **Exploration:** the 5th place goes to a show you haven't started an episode of in your last **10** plays, so the ranking doesn't only feed itself. It takes the show heard longest ago (never counts as longest) and its newest episode, so the queue stays put between rebuilds. If the top 5 already holds such a show, nothing changes. Pinned shows and episodes placed by hand still go first, and a pinned show doesn't count as something different. Its reason is "Something different: a show you haven't heard lately".
 - **Freshness:** decays with the episode's age; news-like shows (daily cadence) decay faster.
 - **Continuity:** episodes already started rank high; for serial shows, the next episode in order follows the last finished one.
 - **Pins:** pinned shows always go first. Manual queue edits are kept and never reordered by the ranking.
@@ -123,7 +147,7 @@ Starting values, to be tuned with real listening:
 - finished, skipped and removed episodes leave the queue; the queue holds at most 50 entries, plus anything placed by hand.
 
 Taking an episode out by hand comes in two kinds:
-- **Skip This Episode** (`dismissed`, the full swipe in Up Next) only takes it out. The show isn't held against, and the episode stays unplayed in Latest and on the show's page.
+- **Skip This Episode** (`dismissed`, the full swipe in Up Next) takes it out and counts a little against the show (−0.3, see above), so many of them add up. The episode stays unplayed in Latest and on the show's page.
 - **Less From This Show** (`removedFromQueue`) takes it out and counts against the show, like skipping it half-heard in the player (`skipped`).
 
 `QueueMaintainer` rebuilds the queue in one transaction; the app runs it after each refresh and after adding a show. Candidates are the newest **3** unplayed episodes of each subscribed show from the last **90 days**, plus anything started or placed by hand, so a show with a long back catalogue doesn't flood the queue.

@@ -30,7 +30,7 @@ public struct QueueMaintainer: Sendable {
     }
 
     /// The ranking itself, separate from the database so it can be tested.
-    func order(_ inputs: QueueInputs, now: Date) -> [String] {
+    func order(_ inputs: QueueInputs, now: Date) -> [QueuePick] {
         let manualKeys = Set(inputs.queue.filter { $0.origin == .manual }.map(\.episodeKey))
         let startedKeys = Set(inputs.playStates.values.filter { $0.completedAt == nil && $0.position > 0 }.map(\.episodeKey))
 
@@ -59,13 +59,17 @@ public struct QueueMaintainer: Sendable {
         }
         let history = inputs.history.compactMap { event -> ListeningSignal? in
             guard let kind = ListeningSignal.Kind(rawValue: event.kind.rawValue) else { return nil }
-            return ListeningSignal(episodeKey: event.episodeKey, podcastKey: event.podcastKey, kind: kind, at: event.at)
+            return ListeningSignal(
+                episodeKey: event.episodeKey, podcastKey: event.podcastKey, kind: kind, at: event.at,
+                fractionHeard: event.fractionHeard, explored: event.queueReason == QueueReason.explore.rawValue
+            )
         }
         // A finished episode leaves the queue even if it was placed by hand.
         let manual = inputs.queue
             .filter { $0.origin == .manual && inputs.playStates[$0.episodeKey]?.completedAt == nil }
             .map { ManualPlacement(episodeKey: $0.episodeKey, position: $0.position) }
 
-        return ranker.rank(candidates: candidates, history: history, manual: manual, now: now).map(\.episodeKey)
+        return ranker.rank(candidates: candidates, history: history, manual: manual, now: now)
+            .map { QueuePick(episodeKey: $0.episodeKey, reason: $0.reason.rawValue) }
     }
 }

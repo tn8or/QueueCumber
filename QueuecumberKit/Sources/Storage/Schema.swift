@@ -113,6 +113,25 @@ enum Schema {
             try SyncSchema.create(db)
         }
 
+        migrator.registerMigration("v6-listening-context") { db in
+            // Context for later on-device learning; all optional, so older
+            // events and events from older app versions stay valid.
+            try db.alter(table: "listeningEvent") { t in
+                t.add(column: "duration", .double)
+                t.add(column: "source", .text)
+                t.add(column: "queuePosition", .integer)
+                t.add(column: "queueReason", .text)
+                t.add(column: "speed", .double)
+                t.add(column: "route", .text)
+                t.add(column: "device", .text)
+                t.add(column: "timeZone", .text)
+            }
+            // Why the ranking placed an entry; device-local.
+            try db.alter(table: "queueEntry") { t in
+                t.add(column: "reason", .text)
+            }
+        }
+
         return migrator
     }
 }

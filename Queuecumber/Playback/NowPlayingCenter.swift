@@ -20,7 +20,7 @@ final class NowPlayingCenter {
         let settings = model.playback.settings
 
         commands.playCommand.addTarget { [weak self] _ in
-            MainActor.assumeIsolated { self?.model?.resume() }
+            MainActor.assumeIsolated { self?.model?.resume(from: .remote) }
             return .success
         }
         commands.pauseCommand.addTarget { [weak self] _ in

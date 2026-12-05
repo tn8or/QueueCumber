@@ -15,7 +15,7 @@ struct LatestView: View {
         List(episodes, id: \.key) { episode in
             let played = model.isPlayed(episode.key)
             Button {
-                model.play(episode.key)
+                model.play(episode.key, from: .latest)
             } label: {
                 EpisodeRow(
                     episode: episode,
@@ -28,7 +28,7 @@ struct LatestView: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("latest-\(episode.guid)")
-            .episodeActions(episode, download: downloads[episode.key]?.state, played: played)
+            .episodeActions(episode, download: downloads[episode.key]?.state, played: played, source: .latest)
         }
         .overlay {
             if episodes.isEmpty {

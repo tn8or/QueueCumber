@@ -13,7 +13,7 @@ permalink: /privacy.html
 
 Your subscriptions, listening history, play positions, queue, downloads and settings are stored on your device. The developer never receives them.
 
-The queue is ranked on your device from your own listening history. Nothing about what you listen to is sent anywhere to do it.
+The queue is ranked on your device from your own listening history. Nothing about what you listen to is sent anywhere to do it. The history notes what you did with each episode and the context, such as how far in you were, the time of day, and whether you listened on the speaker, headphones or in the car, so the ranking can learn from it on your device.
 
 **Importing from Apple Podcasts** runs a Shortcut on your device that reads your Apple Podcasts subscriptions and hands the feed addresses to Queuecumber. iOS asks for your permission first. Nothing is sent anywhere in the process.
 

@@ -223,11 +223,38 @@ public struct PlayState: Codable, Equatable, Sendable, FetchableRecord, Persista
 /// What the user did with an episode; the queue ranking learns from these.
 public enum ListeningEventKind: String, Codable, Sendable, DatabaseValueConvertible {
     case started, finished, skipped, abandoned, removedFromQueue, movedUp, movedDown
-    /// "Skip this episode": out of the queue, but not held against the show.
+    /// "Skip this episode": out of the queue, held against the show only a
+    /// little (see "Queue ranking v1" in ARCHITECTURE.md).
     case dismissed
+    /// Left unfinished for another episode. It stays in the queue; neutral.
+    case switched
+}
+
+/// Where in the app the user did what an event records.
+public enum ListeningSource: String, Codable, Sendable, DatabaseValueConvertible {
+    case upNext, latest, show, player, carPlay
+    /// Headphones, the lock screen, Control Center or the car's own buttons.
+    case remote
+    /// Playback moved on by itself (an episode ended, autoplay).
+    case automatic
+    case other
+}
+
+/// Where the sound went when the event happened.
+public enum AudioRoute: String, Codable, Sendable, DatabaseValueConvertible {
+    case speaker, headphones, bluetooth, carPlay, airPlay, other
+}
+
+/// What kind of device recorded an event.
+public enum DeviceKind: String, Codable, Sendable, DatabaseValueConvertible {
+    case phone, pad, tv, mac, vision, other
 }
 
 /// One entry in the append-only listening history.
+///
+/// Everything after `position` is context for later on-device learning
+/// (time of day, where, how far into the episode). It's optional: older
+/// events, and events from older versions of the app, don't have it.
 public struct ListeningEvent: Codable, Equatable, Sendable, FetchableRecord, PersistableRecord {
     public static let databaseTableName = "listeningEvent"
 
@@ -236,7 +263,22 @@ public struct ListeningEvent: Codable, Equatable, Sendable, FetchableRecord, Per
     public var podcastKey: String
     public var kind: ListeningEventKind
     public var at: Date
+    /// Seconds into the episode.
     public var position: TimeInterval?
+    /// The episode's length, so `position` can be read as a share of it.
+    public var duration: TimeInterval?
+    public var source: ListeningSource?
+    /// Zero-based place in Up Next at the time, if it was queued.
+    public var queuePosition: Int?
+    /// Why it was there: a `QueueReason` raw value (`explore` for the
+    /// exploration slot).
+    public var queueReason: String?
+    /// Playback speed at the time.
+    public var speed: Double?
+    public var route: AudioRoute?
+    public var device: DeviceKind?
+    /// The device's time zone identifier, so `at` can be read as local time.
+    public var timeZone: String?
 
     public init(
         id: String = UUID().uuidString,
@@ -244,7 +286,15 @@ public struct ListeningEvent: Codable, Equatable, Sendable, FetchableRecord, Per
         podcastKey: String,
         kind: ListeningEventKind,
         at: Date,
-        position: TimeInterval? = nil
+        position: TimeInterval? = nil,
+        duration: TimeInterval? = nil,
+        source: ListeningSource? = nil,
+        queuePosition: Int? = nil,
+        queueReason: String? = nil,
+        speed: Double? = nil,
+        route: AudioRoute? = nil,
+        device: DeviceKind? = nil,
+        timeZone: String? = nil
     ) {
         self.id = id
         self.episodeKey = episodeKey
@@ -252,6 +302,20 @@ public struct ListeningEvent: Codable, Equatable, Sendable, FetchableRecord, Per
         self.kind = kind
         self.at = at
         self.position = position
+        self.duration = duration
+        self.source = source
+        self.queuePosition = queuePosition
+        self.queueReason = queueReason
+        self.speed = speed
+        self.route = route
+        self.device = device
+        self.timeZone = timeZone
+    }
+
+    /// How far into the episode, from 0 to 1, when both are known.
+    public var fractionHeard: Double? {
+        guard let position, let duration, duration > 0 else { return nil }
+        return min(1, max(0, position / duration))
     }
 }
 
@@ -271,11 +335,15 @@ public struct QueueEntry: Codable, Equatable, Sendable, FetchableRecord, Persist
     public var position: Int
     public var origin: QueueOrigin
     public var pinned: Bool
+    /// Why the ranking put it here: a `QueueReason` raw value. Device-local,
+    /// not synced; recorded with listening events.
+    public var reason: String?
 
-    public init(episodeKey: String, position: Int, origin: QueueOrigin = .auto, pinned: Bool = false) {
+    public init(episodeKey: String, position: Int, origin: QueueOrigin = .auto, pinned: Bool = false, reason: String? = nil) {
         self.episodeKey = episodeKey
         self.position = position
         self.origin = origin
         self.pinned = pinned
+        self.reason = reason
     }
 }
