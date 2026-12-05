@@ -59,6 +59,16 @@ final class NowPlayingCenter {
             MainActor.assumeIsolated { self?.model?.seek(to: position) }
             return .success
         }
+
+        // CarPlay's rate button watches this command to label itself (see
+        // CPNowPlayingPlaybackRateButton); without it the label stays "0x".
+        commands.changePlaybackRateCommand.supportedPlaybackRates = NowPlayingView.speeds.map { NSNumber(value: $0) }
+        commands.changePlaybackRateCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackRateCommandEvent else { return .commandFailed }
+            let rate = Double(event.playbackRate)
+            MainActor.assumeIsolated { self?.model?.setSpeed(rate) }
+            return .success
+        }
     }
 
     /// Picks up changed skip intervals.
