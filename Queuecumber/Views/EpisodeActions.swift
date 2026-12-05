@@ -13,6 +13,8 @@ struct EpisodeActions: ViewModifier {
     let episode: Episode
     let download: DownloadState?
     let played: Bool
+    /// Where the list is, for the listening history.
+    let source: ListeningSource
 
     private var isDownloaded: Bool { download == .done || download == .queued || download == .downloading }
 
@@ -32,7 +34,7 @@ struct EpisodeActions: ViewModifier {
                 downloadButton
             }
             .contextMenu {
-                Button("Play", systemImage: "play") { model.play(episode.key) }
+                Button("Play", systemImage: "play") { model.play(episode.key, from: source) }
                 Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
                     model.addToQueue(episode.key, .next)
                 }
@@ -63,7 +65,7 @@ struct EpisodeActions: ViewModifier {
 }
 
 extension View {
-    func episodeActions(_ episode: Episode, download: DownloadState?, played: Bool) -> some View {
-        modifier(EpisodeActions(episode: episode, download: download, played: played))
+    func episodeActions(_ episode: Episode, download: DownloadState?, played: Bool, source: ListeningSource) -> some View {
+        modifier(EpisodeActions(episode: episode, download: download, played: played, source: source))
     }
 }

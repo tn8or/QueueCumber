@@ -101,4 +101,11 @@ struct QueueMaintainerTests {
         try QueueMaintainer().rebuild(library: library, now: now)
         #expect(try library.queue().map(\.episodeKey) == [keys["a"]![1]])
     }
+
+    @Test func entriesRememberWhyTheyAreThere() throws {
+        let (library, keys) = try library(shows: ["a": 2])
+        try QueueMaintainer().rebuild(library: library, now: now)
+        let entry = try library.queueEntry(keys["a"]![0])
+        #expect(entry?.reason == "new")
+    }
 }

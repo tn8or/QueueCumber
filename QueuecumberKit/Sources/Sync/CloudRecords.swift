@@ -80,6 +80,14 @@ public enum CloudRecords {
             values["kind"] = event.kind.rawValue
             values["at"] = event.at
             values["position"] = event.position
+            values["duration"] = event.duration
+            values["source"] = event.source?.rawValue
+            values["queuePosition"] = event.queuePosition
+            values["queueReason"] = event.queueReason
+            values["speed"] = event.speed
+            values["route"] = event.route?.rawValue
+            values["device"] = event.device?.rawValue
+            values["timeZone"] = event.timeZone
         case let .sharedQueue(entries):
             values["entries"] = try? JSONEncoder().encode(entries)
         }
@@ -120,8 +128,18 @@ public enum CloudRecords {
                   let kind = (values["kind"] as String?).flatMap(ListeningEventKind.init(rawValue:)),
                   let at: Date = values["at"]
             else { return nil }
+            // Context a newer app version may fill with values this one
+            // doesn't know is left out rather than dropping the event.
             payload = .listeningEvent(ListeningEvent(
-                id: id, episodeKey: episodeKey, podcastKey: podcastKey, kind: kind, at: at, position: values["position"]
+                id: id, episodeKey: episodeKey, podcastKey: podcastKey, kind: kind, at: at, position: values["position"],
+                duration: values["duration"],
+                source: (values["source"] as String?).flatMap(ListeningSource.init(rawValue:)),
+                queuePosition: values["queuePosition"],
+                queueReason: values["queueReason"],
+                speed: values["speed"],
+                route: (values["route"] as String?).flatMap(AudioRoute.init(rawValue:)),
+                device: (values["device"] as String?).flatMap(DeviceKind.init(rawValue:)),
+                timeZone: values["timeZone"]
             ))
         case .sharedQueue:
             guard let data: Data = values["entries"],

@@ -72,6 +72,11 @@ extension Library {
         try db.read { db in try QueueEntry.order(Column("position")).fetchAll(db) }
     }
 
+    /// The episode's place in the queue, if it's queued.
+    public func queueEntry(_ episodeKey: String) throws -> QueueEntry? {
+        try db.read { db in try QueueEntry.fetchOne(db, key: episodeKey) }
+    }
+
     /// Replaces the whole queue with `episodeKeys` in that order, keeping
     /// each entry's origin and pin when it's already queued. New entries
     /// get `newOrigin`.
@@ -83,7 +88,11 @@ extension Library {
 
     /// Writes the queue in `order`, touching only the rows that change, so
     /// entries that only moved aren't seen by sync as removed and re-added.
-    static func writeQueue(_ db: Database, _ order: [String], existing: [QueueEntry], newOrigin: QueueOrigin) throws {
+    /// `reasons` (episode key to `QueueReason` raw value) replaces the
+    /// reasons of the entries it names; others keep theirs.
+    static func writeQueue(
+        _ db: Database, _ order: [String], existing: [QueueEntry], newOrigin: QueueOrigin, reasons: [String: String] = [:]
+    ) throws {
         var wanted: [String] = []
         var seen = Set<String>()
         for key in order where seen.insert(key).inserted { wanted.append(key) }
@@ -93,11 +102,13 @@ extension Library {
         }
         for (position, key) in wanted.enumerated() {
             if var entry = byKey[key] {
-                guard entry.position != position else { continue }
+                let reason = reasons[key] ?? entry.reason
+                guard entry.position != position || entry.reason != reason else { continue }
                 entry.position = position
+                entry.reason = reason
                 try entry.update(db)
             } else {
-                try QueueEntry(episodeKey: key, position: position, origin: newOrigin).insert(db)
+                try QueueEntry(episodeKey: key, position: position, origin: newOrigin, reason: reasons[key]).insert(db)
             }
         }
     }
@@ -130,6 +141,18 @@ public struct QueueInputs: Sendable {
     public var queue: [QueueEntry]
 }
 
+/// One place in a rebuilt queue, and why the ranking put it there.
+public struct QueuePick: Equatable, Sendable {
+    public var episodeKey: String
+    /// A `QueueReason` raw value.
+    public var reason: String?
+
+    public init(episodeKey: String, reason: String? = nil) {
+        self.episodeKey = episodeKey
+        self.reason = reason
+    }
+}
+
 extension Library {
     /// Rebuilds the queue in one transaction: reads the inputs, lets `build`
     /// order them, and writes the result (keeping each entry's origin and
@@ -138,7 +161,7 @@ extension Library {
         window: TimeInterval = 90 * 86_400,
         historySince: Date,
         now: Date = Date(),
-        _ build: (QueueInputs) throws -> [String]
+        _ build: (QueueInputs) throws -> [QueuePick]
     ) throws {
         try db.write { db in
             let queue = try QueueEntry.order(Column("position")).fetchAll(db)
@@ -165,9 +188,11 @@ extension Library {
                 .filter { !leftShows.contains($0.podcastKey) || manualKeys.contains($0.key) }
             let history = try ListeningEvent.filter(Column("at") >= historySince).order(Column("at")).fetchAll(db)
 
-            let order = try build(QueueInputs(candidates: recent + extra, playStates: states, history: history, queue: queue))
+            let picks = try build(QueueInputs(candidates: recent + extra, playStates: states, history: history, queue: queue))
+            var reasons: [String: String] = [:]
+            for pick in picks { if let reason = pick.reason { reasons[pick.episodeKey] = reason } }
 
-            try Self.writeQueue(db, order, existing: queue, newOrigin: .auto)
+            try Self.writeQueue(db, picks.map(\.episodeKey), existing: queue, newOrigin: .auto, reasons: reasons)
         }
     }
 }

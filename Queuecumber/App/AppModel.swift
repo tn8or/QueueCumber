@@ -108,6 +108,13 @@ final class AppModel {
             onEnded: { [weak self] shouldResume in if shouldResume { self?.resume() } }
         )
         playback.onQueueChange = { [weak self] in self?.afterPlaybackChange() }
+        playback.context = {
+            ListeningContext(
+                route: AudioSession.currentRoute(),
+                device: AppModel.deviceKind,
+                timeZone: TimeZone.current.identifier
+            )
+        }
         downloads?.onChange = { [weak self] in
             Task { @MainActor in self?.revision += 1 }
         }
@@ -346,8 +353,8 @@ final class AppModel {
 
     // MARK: Queue
 
-    /// "Skip This Episode": out of Up Next, without counting against the
-    /// show. It stays unplayed, in Latest and on the show's page.
+    /// "Skip This Episode": out of Up Next, counting only a little against
+    /// the show. It stays unplayed, in Latest and on the show's page.
     func skipEpisode(_ episodeKey: String) {
         leaveQueue(episodeKey, holdAgainstShow: false)
     }
@@ -360,15 +367,12 @@ final class AppModel {
     private func leaveQueue(_ episodeKey: String, holdAgainstShow: Bool) {
         // The episode playing moves on to the next one.
         if playback.current?.key == episodeKey {
-            try? playback.skipToNextEpisode(holdAgainstShow: holdAgainstShow)
+            try? playback.skipToNextEpisode(holdAgainstShow: holdAgainstShow, source: .upNext)
             afterPlaybackChange()
             return
         }
         if let episode = queue.first(where: { $0.key == episodeKey }) {
-            try? library.record(ListeningEvent(
-                episodeKey: episode.key, podcastKey: episode.podcastKey,
-                kind: holdAgainstShow ? .removedFromQueue : .dismissed, at: Date()
-            ))
+            try? playback.record(holdAgainstShow ? .removedFromQueue : .dismissed, for: episode, source: .upNext)
         }
         try? library.removeFromQueue(episodeKey)
         reloadQueue()
@@ -377,10 +381,22 @@ final class AppModel {
 
     // MARK: Playback
 
-    func play(_ episodeKey: String) {
+    /// What kind of device this is, for the listening history.
+    static var deviceKind: DeviceKind {
+        switch UIDevice.current.userInterfaceIdiom {
+        case .phone: .phone
+        case .pad: .pad
+        case .tv: .tv
+        case .mac: .mac
+        case .vision: .vision
+        default: .other
+        }
+    }
+
+    func play(_ episodeKey: String, from source: ListeningSource) {
         AudioSession.activate()
         do {
-            try playback.play(episodeKey)
+            try playback.play(episodeKey, source: source)
             debugStatus = "played \(episodeKey) current=\(playback.current?.key ?? "nil") playing=\(playback.isPlaying)"
         } catch {
             debugStatus = "play failed: \(error)"
@@ -389,9 +405,9 @@ final class AppModel {
         afterPlaybackChange()
     }
 
-    func resume() {
+    func resume(from source: ListeningSource? = nil) {
         AudioSession.activate()
-        playback.resume()
+        playback.resume(source: source)
         afterPlaybackChange()
     }
 
@@ -420,7 +436,7 @@ final class AppModel {
     }
 
     func nextCommand() {
-        try? playback.nextCommand()
+        try? playback.nextCommand(source: .remote)
         afterPlaybackChange()
     }
 
@@ -430,7 +446,7 @@ final class AppModel {
     }
 
     func skipToNextEpisode() {
-        try? playback.skipToNextEpisode()
+        try? playback.skipToNextEpisode(source: .player)
         afterPlaybackChange()
     }
 

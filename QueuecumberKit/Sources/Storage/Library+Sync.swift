@@ -312,7 +312,11 @@ extension Library {
             try entry.delete(db)
         }
         for (position, synced) in order.enumerated() {
-            let entry = QueueEntry(episodeKey: synced.episodeKey, position: position, origin: synced.origin, pinned: synced.pinned)
+            // The reason is device-local: keep this device's, if it had one.
+            let entry = QueueEntry(
+                episodeKey: synced.episodeKey, position: position, origin: synced.origin, pinned: synced.pinned,
+                reason: byKey[synced.episodeKey]?.reason
+            )
             if let existing = byKey[synced.episodeKey] {
                 if existing != entry { try entry.update(db) }
             } else {

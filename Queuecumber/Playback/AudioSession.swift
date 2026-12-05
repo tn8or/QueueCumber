@@ -3,6 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 import AVFoundation
+import Storage
 
 /// The app's audio session: long-form spoken audio that keeps playing in
 /// the background and pauses for calls and other interruptions.
@@ -14,6 +15,19 @@ enum AudioSession {
 
     static func activate() {
         try? AVAudioSession.sharedInstance().setActive(true)
+    }
+
+    /// Where the sound is going now, for the listening history.
+    static func currentRoute() -> AudioRoute? {
+        guard let port = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portType else { return nil }
+        switch port {
+        case .builtInSpeaker, .builtInReceiver: return .speaker
+        case .headphones, .usbAudio, .lineOut: return .headphones
+        case .bluetoothA2DP, .bluetoothLE, .bluetoothHFP: return .bluetooth
+        case .carAudio: return .carPlay
+        case .airPlay: return .airPlay
+        default: return .other
+        }
     }
 
     /// Calls `onBegan` when something interrupts playback (a call, Siri)

@@ -47,6 +47,21 @@ public struct PlaybackSettings: Codable, Equatable, Sendable {
     public static let speedRange: ClosedRange<Double> = 0.5...3.0
 }
 
+/// What the app knows about the moment an event happens, for the
+/// listening history. Filled in by the app (audio route, device), which the
+/// package can't see on every platform.
+public struct ListeningContext: Equatable, Sendable {
+    public var route: AudioRoute?
+    public var device: DeviceKind?
+    public var timeZone: String?
+
+    public init(route: AudioRoute? = nil, device: DeviceKind? = nil, timeZone: String? = TimeZone.current.identifier) {
+        self.route = route
+        self.device = device
+        self.timeZone = timeZone
+    }
+}
+
 public enum SleepTimer: Equatable, Sendable {
     case after(TimeInterval)
     case endOfEpisode
@@ -67,6 +82,8 @@ public final class PlaybackController {
     /// moves to another episode on its own (for example when one ends), so
     /// the app can refresh what it shows.
     @ObservationIgnored public var onQueueChange: (@MainActor () -> Void)?
+    /// The context recorded with each listening event.
+    @ObservationIgnored public var context: @MainActor () -> ListeningContext = { ListeningContext() }
 
     @ObservationIgnored private let library: Library
     @ObservationIgnored private let engine: any PlayerEngine
@@ -77,6 +94,8 @@ public final class PlaybackController {
     /// `.started` is recorded once per opened episode, not on every resume,
     /// so the ranking isn't skewed by pauses.
     @ObservationIgnored private var startedThisPlay = false
+    /// Where the current episode was opened from.
+    @ObservationIgnored private var openedFrom: ListeningSource?
 
     /// - Parameter mediaURL: where to play an episode from: its downloaded
     ///   file when there is one, otherwise its enclosure URL.
@@ -99,18 +118,24 @@ public final class PlaybackController {
 
     /// Plays an episode from where it was left (from the start if it was
     /// finished).
-    public func play(_ episodeKey: String) throws {
+    public func play(_ episodeKey: String, source: ListeningSource = .other) throws {
         if current?.key == episodeKey {
-            resume()
+            resume(source: source)
             return
         }
-        try open(episodeKey, playing: true)
+        try open(episodeKey, playing: true, source: source)
     }
 
-    /// Makes `episodeKey` the current episode, playing or paused.
-    private func open(_ episodeKey: String, playing: Bool) throws {
+    /// Makes `episodeKey` the current episode, playing or paused. Leaving a
+    /// started, unfinished episode for another one records `switched`: it
+    /// stays in the queue and doesn't count for or against the show.
+    private func open(_ episodeKey: String, playing: Bool, source: ListeningSource) throws {
         try saveCurrentPosition()
         guard let episode = try library.episode(episodeKey) else { return }
+        if let leaving = current, leaving.key != episodeKey, startedThisPlay, !completedThisPlay {
+            try library.record(event(.switched, for: leaving, source: source))
+        }
+        openedFrom = source
         let state = try library.playState(episodeKey)
         let start = state?.completedAt == nil ? (state?.position ?? 0) : 0
         speed = try library.podcast(episode.podcastKey)?.playbackSpeed ?? 1
@@ -124,22 +149,21 @@ public final class PlaybackController {
     }
 
     /// Plays the first episode in the queue.
-    public func playQueue() throws {
+    public func playQueue(source: ListeningSource = .other) throws {
         if let first = try library.queue().first {
-            try play(first.episodeKey)
+            try play(first.episodeKey, source: source)
         }
     }
 
-    public func resume() {
+    /// - Parameter source: where the user pressed play; when nil, where the
+    ///   episode was opened from.
+    public func resume(source: ListeningSource? = nil) {
         guard let episode = current, !isPlaying else { return }
         engine.play(rate: Float(speed))
         isPlaying = true
         if !startedThisPlay {
             startedThisPlay = true
-            try? library.record(ListeningEvent(
-                episodeKey: episode.key, podcastKey: episode.podcastKey, kind: .started, at: clock(),
-                position: engine.currentTime
-            ))
+            try? library.record(event(.started, for: episode, source: source ?? openedFrom))
         }
     }
 
@@ -176,9 +200,9 @@ public final class PlaybackController {
     }
 
     /// The "next" button on headphones, in the car or on the lock screen.
-    public func nextCommand() throws {
+    public func nextCommand(source: ListeningSource = .remote) throws {
         if settings.buttonsSkipEpisodes {
-            try skipToNextEpisode()
+            try skipToNextEpisode(source: source)
         } else {
             skipForward()
         }
@@ -195,21 +219,31 @@ public final class PlaybackController {
 
     /// Leaves the current episode for the next one in the queue. An
     /// unfinished episode leaves the queue and counts as skipped, which
-    /// lowers the show's ranking, unless `holdAgainstShow` is false
-    /// ("Skip this episode").
-    public func skipToNextEpisode(holdAgainstShow: Bool = true) throws {
-        guard let episode = current else { return try playQueue() }
+    /// lowers the show's ranking (unless most of it was heard), or, when
+    /// `holdAgainstShow` is false ("Skip this episode"), as dismissed, which
+    /// lowers it only a little.
+    public func skipToNextEpisode(holdAgainstShow: Bool = true, source: ListeningSource = .player) throws {
+        guard let episode = current else { return try playQueue(source: source) }
         if !completedThisPlay, try library.playState(episode.key)?.completedAt == nil {
             try saveCurrentPosition()
-            try library.record(ListeningEvent(
-                episodeKey: episode.key, podcastKey: episode.podcastKey,
-                kind: holdAgainstShow ? .skipped : .dismissed, at: clock(),
-                position: engine.currentTime
-            ))
+            try library.record(event(holdAgainstShow ? .skipped : .dismissed, for: episode, source: source))
         }
         try library.removeFromQueue(episode.key)
         try advance(autoplay: true)
         onQueueChange?()
+    }
+
+    /// Records what the user did with an episode that isn't playing (taken
+    /// out of Up Next, say), with the same context as playback events.
+    public func record(_ kind: ListeningEventKind, for episode: Episode, source: ListeningSource) throws {
+        if episode.key == current?.key {
+            try library.record(event(kind, for: episode, source: source))
+            return
+        }
+        let state = try library.playState(episode.key)
+        let position = state?.completedAt == nil ? (state?.position ?? 0) : 0
+        let speed = try library.podcast(episode.podcastKey)?.playbackSpeed ?? 1
+        try library.record(event(kind, for: episode, source: source, position: position, duration: episode.duration, speed: speed))
     }
 
     // MARK: Speed and sleep
@@ -262,10 +296,7 @@ public final class PlaybackController {
     private func complete(_ episode: Episode) throws {
         completedThisPlay = true
         try library.markCompleted(episode.key, at: clock())
-        try library.record(ListeningEvent(
-            episodeKey: episode.key, podcastKey: episode.podcastKey, kind: .finished, at: clock(),
-            position: engine.currentTime
-        ))
+        try library.record(event(.finished, for: episode, source: openedFrom))
         try library.removeFromQueue(episode.key)
         onQueueChange?()
     }
@@ -290,7 +321,30 @@ public final class PlaybackController {
             engine.unload()
             return
         }
-        try open(next.episodeKey, playing: autoplay)
+        try open(next.episodeKey, playing: autoplay, source: .automatic)
+    }
+
+    /// A listening event for `episode` now, with its place in the queue and
+    /// the app's context. Position, length and speed default to the
+    /// player's, for the current episode.
+    private func event(
+        _ kind: ListeningEventKind, for episode: Episode, source: ListeningSource?,
+        position: TimeInterval? = nil, duration: TimeInterval? = nil, speed: Double? = nil
+    ) throws -> ListeningEvent {
+        let entry = try library.queueEntry(episode.key)
+        let context = self.context()
+        return ListeningEvent(
+            episodeKey: episode.key, podcastKey: episode.podcastKey, kind: kind, at: clock(),
+            position: position ?? engine.currentTime,
+            duration: duration ?? engine.duration ?? episode.duration,
+            source: source,
+            queuePosition: entry?.position,
+            queueReason: entry?.origin == .manual ? "manual" : entry?.reason,
+            speed: speed ?? self.speed,
+            route: context.route,
+            device: context.device,
+            timeZone: context.timeZone
+        )
     }
 
     private func saveCurrentPosition() throws {

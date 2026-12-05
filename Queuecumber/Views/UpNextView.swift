@@ -17,7 +17,7 @@ struct UpNextView: View {
             ForEach(model.queue, id: \.key) { episode in
                 let download = downloads[episode.key]?.state
                 Button {
-                    model.play(episode.key)
+                    model.play(episode.key, from: .upNext)
                 } label: {
                     EpisodeRow(
                         episode: episode,
@@ -160,7 +160,7 @@ private struct UpNextMenu: View {
     let download: DownloadState?
 
     var body: some View {
-        Button("Play", systemImage: "play") { model.play(episode.key) }
+        Button("Play", systemImage: "play") { model.play(episode.key, from: .upNext) }
         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") {
             model.addToQueue(episode.key, .next)
         }

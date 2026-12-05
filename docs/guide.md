@@ -23,7 +23,8 @@ You can also import or export a standard OPML file to move to or from any other 
 
 Your queue ranks new and unfinished episodes by a few simple rules:
 
-- **Shows you finish** move up. **Shows you skip or abandon** move down.
+- **Shows you finish** move up. **Shows you skip** early move down. Skipping near the end, or switching to another episode halfway through, counts for nothing.
+- **Something different:** the 5th place in Up Next goes to a show you haven't listened to lately, so the queue doesn't only feed itself.
 - **Newer episodes** rank higher. Daily news shows fade faster than weekly ones.
 - **Episodes you've started** stay near the top. For serial shows, the next episode follows the last one you finished.
 - **Pinned shows** always go first.

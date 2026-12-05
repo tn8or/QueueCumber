@@ -134,7 +134,7 @@ struct ShowView: View {
                 ForEach(episodes, id: \.key) { episode in
                     let played = model.isPlayed(episode.key)
                     Button {
-                        model.play(episode.key)
+                        model.play(episode.key, from: .show)
                     } label: {
                         EpisodeRow(
                             episode: episode,
@@ -146,7 +146,7 @@ struct ShowView: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .episodeActions(episode, download: downloads[episode.key]?.state, played: played)
+                    .episodeActions(episode, download: downloads[episode.key]?.state, played: played, source: .show)
                 }
             }
 

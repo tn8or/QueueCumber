@@ -101,7 +101,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
     }
 
     private func play(_ episodeKey: String) {
-        model?.play(episodeKey)
+        model?.play(episodeKey, from: .carPlay)
         showNowPlaying()
     }
 

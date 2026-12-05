@@ -23,4 +23,4 @@ Sync uses `CKSyncEngine` against the user's **private** database in the containe
 
 Add fields or record types in `cloudkit/schema.ckdb` together with the code, import it into Development as above and deploy before the TestFlight build that needs it. Production never loses fields or record types, so only ever add.
 
-Until a record type is in Production, the app keeps that kind of change on the device and shows the error under *Settings › iCloud*. Nothing is lost: it's sent at the next launch after the schema is deployed.
+The same goes for a new field on a record type that is already there: iCloud refuses the record until the field is in Production. Until a record type or field is in Production, the app keeps that kind of change on the device and shows the error under *Settings › iCloud*. Nothing is lost: it's sent at the next launch after the schema is deployed.

@@ -38,6 +38,11 @@ struct CloudRecordsTests {
             .playState(PlayState(episodeKey: "show:ep", position: 123.5, completedAt: now, lastPlayedAt: now)),
             .playState(PlayState(episodeKey: "show:ep2")),
             .listeningEvent(ListeningEvent(id: "e1", episodeKey: "show:ep", podcastKey: "show", kind: .dismissed, at: now, position: 30)),
+            .listeningEvent(ListeningEvent(
+                id: "e2", episodeKey: "show:ep", podcastKey: "show", kind: .switched, at: now, position: 1800,
+                duration: 3600, source: .carPlay, queuePosition: 4, queueReason: "explore", speed: 1.5,
+                route: .carPlay, device: .phone, timeZone: "Europe/Copenhagen"
+            )),
             .sharedQueue([SyncedQueueEntry(episodeKey: "a", origin: .manual, pinned: true), SyncedQueueEntry(episodeKey: "b")]),
         ]
         for payload in payloads {
@@ -66,6 +71,20 @@ struct CloudRecordsTests {
         )), changedAt: now)
         record.encryptedValues["kind"] = "somethingNewer"
         #expect(CloudRecords.payload(from: record) == nil)
+    }
+
+    @Test func unknownContextIsLeftOutButTheEventKept() throws {
+        let record = CloudRecords.record(.listeningEvent, "e1", systemFields: nil)
+        CloudRecords.fill(record, with: .listeningEvent(ListeningEvent(
+            id: "e1", episodeKey: "x", podcastKey: "p", kind: .started, at: now, source: .upNext, route: .speaker
+        )), changedAt: now)
+        record.encryptedValues["route"] = "somethingNewer"
+        guard case let .listeningEvent(event)? = CloudRecords.payload(from: record)?.payload else {
+            Issue.record("event dropped")
+            return
+        }
+        #expect(event.route == nil)
+        #expect(event.source == .upNext)
     }
 
     @Test func savedSystemFieldsAreReused() {

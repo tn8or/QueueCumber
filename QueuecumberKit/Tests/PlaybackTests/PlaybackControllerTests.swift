@@ -237,6 +237,68 @@ struct PlaybackControllerTests {
         #expect(player.current?.key == keys[1])
     }
 
+    @Test func eventsCarryTheirContext() throws {
+        let player = controller()
+        player.context = { ListeningContext(route: .headphones, device: .phone, timeZone: "Europe/Copenhagen") }
+        try player.play(keys[0], source: .upNext)
+        engine.duration = 3600
+        engine.currentTime = 200
+        try player.skipToNextEpisode(source: .player)
+        let events = try library.listeningEvents()
+        let started = try #require(events.first { $0.kind == .started && $0.episodeKey == keys[0] })
+        #expect(started.source == .upNext)
+        #expect(started.queuePosition == 0)
+        let skipped = try #require(events.first { $0.kind == .skipped })
+        #expect(skipped.source == .player)
+        #expect(skipped.position == 200)
+        #expect(skipped.duration == 3600)
+        #expect(skipped.fractionHeard == 200.0 / 3600)
+        #expect(skipped.queuePosition == 0)
+        #expect(skipped.speed == 1)
+        #expect(skipped.route == .headphones)
+        #expect(skipped.device == .phone)
+        #expect(skipped.timeZone == "Europe/Copenhagen")
+    }
+
+    @Test func choosingAnotherEpisodeMidwayRecordsASwitchAndKeepsItQueued() throws {
+        let player = controller()
+        try player.play(keys[0], source: .upNext)
+        engine.duration = 3600
+        engine.currentTime = 2000
+        try player.play(keys[2], source: .latest)
+        let events = try library.listeningEvents()
+        let switched = try #require(events.first { $0.kind == .switched })
+        #expect(switched.episodeKey == keys[0])
+        #expect(switched.source == .latest)
+        #expect(switched.position == 2000)
+        #expect(!events.contains { $0.kind == .skipped })
+        #expect(try library.queue().map(\.episodeKey).contains(keys[0]))
+    }
+
+    @Test func noSwitchIsRecordedForAnEpisodeThatNeverPlayed() throws {
+        let player = controller() // autoplay off
+        try player.play(keys[0])
+        engine.duration = 3600
+        engine.finish()
+        // keys[1] is now loaded, paused, and was never started.
+        #expect(player.current?.key == keys[1])
+        try player.play(keys[2])
+        #expect(try !library.listeningEvents().contains { $0.kind == .switched })
+    }
+
+    @Test func takingAnEpisodeOutOfTheQueueRecordsItsContext() throws {
+        let player = controller()
+        try library.savePosition(600, for: keys[1], at: now)
+        let episode = try #require(try library.episode(keys[1]))
+        try player.record(.dismissed, for: episode, source: .upNext)
+        let event = try #require(try library.listeningEvents().first)
+        #expect(event.kind == .dismissed)
+        #expect(event.position == 600)
+        #expect(event.duration == 3600)
+        #expect(event.queuePosition == 1)
+        #expect(event.source == .upNext)
+    }
+
     @Test func skippingWithoutHoldingItAgainstTheShowRecordsADismissal() throws {
         let player = controller()
         try player.play(keys[0])
